@@ -1053,7 +1053,10 @@ function renderPanel() {
       <h3>🧠 ${p('memTitle')}</h3><p class="help">${p('memHelp')}</p>
       ${s.memories.length ? s.memories.slice().reverse().map((m) => `<div class="list-item"><div>${esc(m.text)}<br><small>${kidLabel(m.kid)} · ${m.date}</small></div><button class="x" data-del="m:${m.id}">✕</button></div>`).join('') : `<p class="help">${p('memNone')}</p>`}`;
   } else {
-    body = `<h3>🔌 Conexión de este dispositivo</h3>
+    body = `<h3>🔄 Versión de la app</h3>
+      <p class="help">Instalada: <b>${APP_VERSION.replace(/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/, '$3/$2/$1 $4:$5')}</b>. La app se actualiza sola al volver a ella.</p>
+      <button id="up-check" class="pix-btn gray">🔄 Buscar actualización</button><div id="up-res" class="help"></div>
+      <h3>🔌 Conexión de este dispositivo</h3>
       <div id="conn-state" class="help">Revisando…</div>
       <p class="help">Si dice "No conectado", pega aquí el link privado de configuración (el que empieza con https://lothra2.github.io/...#setup=) y toca Conectar.</p>
       <textarea id="conn-link" class="pix-input" placeholder="Pega aquí el link privado"></textarea>
@@ -1121,6 +1124,15 @@ function bindPanel() {
   on('#pe-save', () => { update((s) => r.querySelectorAll('[data-elfname]').forEach((i) => (s.elves[i.dataset.elfname] = i.value.trim()))); toast(p('saved')); });
   on('#pe-rebapt', () => { update((s) => { s.elves = { scarf: '', stripe: '', green: '' }; s.named = false; }); toast(p('saved')); go('phone'); });
   if (r.querySelector('#conn-state')) checkConnection(r.querySelector('#conn-state'));
+  on('#up-check', async () => {
+    const res = r.querySelector('#up-res'); res.textContent = 'Buscando…'; res.className = 'help';
+    try {
+      const { ver } = await latestVersion();
+      if (!ver || ver === APP_VERSION) { res.textContent = '✅ Ya tienes la última versión.'; res.className = 'ok'; return; }
+      res.textContent = '⬇️ Hay una versión nueva. Recargando…'; res.className = 'ok';
+      setTimeout(() => reloadTo(ver), 700);
+    } catch (e) { res.textContent = '❌ Sin internet. Intenta de nuevo.'; res.className = 'err'; }
+  });
   on('#conn-go', async () => {
     const ok = (() => { try { return applySetupText($('#conn-link').value); } catch (e) { return false; } })();
     if (!ok) { toast('❌ Ese no parece el link privado'); return; }
@@ -1173,21 +1185,38 @@ $('#btn-sound').addEventListener('click', () => {
   if (!S().muted) A.sfx.jingle();
 });
 
-/* ================== versión nueva: recargar sola ================== */
-async function checkUpdate() {
+/* ================== versión nueva: recargar sola ==================
+   Android deja la app guardada en memoria por días, así que revisamos al volver a ella y cada 20 minutos.
+   Esperamos a que la versión nueva tenga 11 minutos publicada: GitHub guarda cada archivo hasta 10 minutos,
+   y así al recargar llegan todas las piezas nuevas juntas. */
+const APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || '';
+const SAFE_TO_RELOAD = ['gate', 'phone', 'who', 'hub', 'stars'];
+async function latestVersion() {
+  const r = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
+  const html = await r.text();
+  const m = html.match(/name="app-version" content="(\d+)"/);
+  const lm = Date.parse(r.headers.get('last-modified') || '') || 0;
+  return { ver: m ? m[1] : '', age: lm ? Date.now() - lm : Infinity };
+}
+function reloadTo(ver) {
+  sessionStorage.setItem('reloadedFor', ver);
+  location.replace(location.pathname + '?v=' + ver);
+}
+async function checkUpdate({ force = false } = {}) {
   try {
-    const mine = document.querySelector('meta[name="app-version"]')?.content || '';
-    const r = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
-    const html = await r.text();
-    const m = html.match(/name="app-version" content="(\d+)"/);
-    if (m && mine && m[1] !== mine && sessionStorage.getItem('reloadedFor') !== m[1]) {
-      sessionStorage.setItem('reloadedFor', m[1]);
-      location.reload();
-    }
-  } catch (e) {}
+    const { ver, age } = await latestVersion();
+    if (!ver || ver === APP_VERSION) return 'al día';
+    if (!force && age < 11 * 60 * 1000) return 'esperando';
+    if (!force && sessionStorage.getItem('reloadedFor') === ver) return 'ya intentada';
+    if (!force && !SAFE_TO_RELOAD.includes(current)) return 'ocupada';
+    if (!force && !$('#modal').classList.contains('hidden')) return 'ocupada';
+    reloadTo(ver);
+    return 'recargando';
+  } catch (e) { return 'sin internet'; }
 }
 setTimeout(checkUpdate, 1500);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (current === 'gate' || current === 'phone')) checkUpdate(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 400); });
+setInterval(() => { if (!document.hidden) checkUpdate(); }, 20 * 60 * 1000);
 
 /* ================== inicio ================== */
 applyTexts();
