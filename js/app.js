@@ -1354,6 +1354,7 @@ $$('#gate-pad button').forEach((b) => b.addEventListener('click', async () => {
   gateBusy = true;
   await sleep(350);
   if (gateBuf === GATE_CODE) {
+    sessionStart = Date.now(); // entrar con la clave cuenta como abrir la app: salen las estrellas pendientes
     $('#gate-slots').classList.add('good'); A.stopVoice();
     A.sfx.unwrap(); for (let i = 0; i <= 10; i++) { gateOpen = i / 10; await sleep(40); }
     A.sfx.fanfare(); confettiBurst(); skyFx('fireworks'); gateSanta.do('laugh');
