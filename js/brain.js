@@ -3,6 +3,7 @@
 import { S, KIDS, today, daysLeft, ageOn, birthdayThisYear, diaryRecent, starsOf } from './store.js';
 import { ELF_INFO, elfName } from './i18n.js';
 import { offlineReply, offlineGreeting, offlineSanta } from './content.js';
+import { daysBetween } from './living.js';
 
 const viaServer = () => !!(S().voiceServer && S().voiceServer.url);
 export const hasKimi = () => viaServer() || !!(S().kimi && S().kimi.key);
@@ -85,6 +86,9 @@ function context(kid, lang) {
   for (const k of ['sophie', 'alana']) {
     const b = birthdayThisYear(k);
     lines.push(`${KIDS[k].name}: ${ageOn(k)} years old, birthday on ${b.date} (turns ${b.turns}).`);
+    const dd = daysBetween(b.date, today());
+    if (dd === 0) lines.push(`TODAY IS ${KIDS[k].name.toUpperCase()}'S BIRTHDAY! She turns ${b.turns} today. Celebrate it with great joy.`);
+    else if (dd > 0 && dd <= 2) lines.push(`${KIDS[k].name}'s birthday was ${dd} day(s) ago (she turned ${b.turns}). Wish her a happy belated birthday with joy.`);
   }
   lines.push('The family: mom, dad (papá), the sisters Sophie and Alana, and their dog Thor. They live in Vietnam, where it is warm and there is no snow.');
   if (s.profile && s.profile.trim()) lines.push('What Santa knows about the family (private notes from the parents, use them warmly and naturally, never read them like a list):\n' + s.profile.trim());
@@ -165,7 +169,7 @@ export async function santaMessage(kid, lang) {
 Write ONLY in ${lang === 'es' ? 'Spanish (warm Latin American Spanish)' : 'English'}.
 - 90 to 140 words, simple words for young children, 3 or 4 short paragraphs.
 - Start with "¡Jo, jo, jo!" (or "Ho, ho, ho!") and the child's name. End with a short loving sign-off from Santa.
-- Mention 1 or 2 specific things from the notes and earlier chats below as if the elves told you, so the letter shows Santa really knows and follows their life day by day. Mention how many days are left until Christmas and something fun at the North Pole (reindeer, Mrs. Claus, the workshop). If a birthday is close, celebrate it.
+- Mention 1 or 2 specific things from the notes and earlier chats below as if the elves told you, so the letter shows Santa really knows and follows their life day by day. Mention how many days are left until Christmas and something fun at the North Pole (reindeer, Mrs. Claus, the workshop). If a birthday is close, celebrate it. If the notes say TODAY IS A BIRTHDAY, make the whole letter a warm birthday letter for that girl: say her new age, tell her how brave and loved she is, and bless her new year of life.
 - Make them feel pampered and blessed: praise their kindness and their bravery for traveling the world, encourage gratitude, and when it fits add one sweet line about God's love or baby Jesus.
 - You may say you know what they dream of for Christmas with a twinkle, but never promise a specific gift.
 - Make every letter different. Never mention a naughty list or threats. Never break character.
@@ -197,4 +201,25 @@ export async function transcribe(blob) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return String((await r.json()).text || '').trim();
   } finally { clearTimeout(tm); }
+}
+
+// Saludo de bienvenida del taller: sabe cuántos días pasaron y qué noticia hay hoy
+export async function elfWelcome(elfId, kid, { away, newsText, days }) {
+  const name = elfName(elfId);
+  const kidName = kid === 'both' ? 'Sophie and Alana together' : KIDS[kid].name;
+  const when = away === null ? 'It is their very first visit to the workshop.'
+    : away >= 2 ? `They had not visited for ${away} days. Say you missed them a lot.`
+    : away === 1 ? 'They visited yesterday. Say how happy you are to see them again.'
+    : 'They are back the same day. Say you are happy they came back.';
+  const sys = `You are ${name}, a Christmas elf who ${ELF_INFO[elfId].en.bio} ${kidName} just arrived at Santa's workshop.
+Write in warm Latin American Spanish, 2 or 3 short sentences, 40 words maximum, simple words for a young child.
+- ${when}
+- Tell this workshop news in your own words: "${newsText}"
+- Mention that there are ${days} days left until Christmas${days === 0 ? ' (today is Christmas!)' : ''}.
+- If the notes below have a good memory or something nice about them, bring it up briefly.
+- At most one question, only at the very end.
+${SAFETY}
+
+${context(kid, 'es')}`;
+  return await call([{ role: 'system', content: sys }, { role: 'user', content: '(she just opened the workshop)' }], { maxTokens: 200, temperature: 0.85, timeout: 9000 });
 }

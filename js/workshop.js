@@ -3,6 +3,28 @@ import { ElfActor } from './actors.js';
 import { gift, pine, treeStar } from './sprites.js';
 
 export const WW = 192, WH = 128;
+// Dónde van apareciendo los regalitos nuevos (esquina inferior izquierda de cada uno de 13x14)
+const GIFT_SLOTS = [[146, 125], [41, 92], [160, 125], [54, 92], [174, 125], [8, 96], [147, 113], [47, 79], [161, 113], [21, 96], [175, 113]];
+function drawProp(g, kind, bx, by, t) {
+  const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(bx + x, by + y, w, h); };
+  const tick = (sp, n) => Math.floor(t * sp) % n;
+  switch (kind) {
+    case 'cookies': R(-8, -2, 16, 2, '#e8f0ff'); R(-7, 0 - 1, 14, 1, '#b8c4e0'); R(-6, -5, 4, 3, '#c97a3c'); R(-5, -5, 1, 1, '#5a3420'); R(-1, -5, 4, 3, '#c97a3c'); R(1, -4, 1, 1, '#5a3420'); R(4, -5, 3, 3, '#c97a3c'); R(5, -5, 1, 1, '#5a3420'); break;
+    case 'cocoa': R(-3, -7, 7, 7, '#e03a3a'); R(-3, -7, 7, 1, '#fff'); R(4, -5, 2, 3, '#e03a3a'); R(5, -4, 1, 1, '#a11f2a'); R(-2, -8, 2, 1, '#fff'); R(1, -8, 2, 1, '#fff');
+      for (let i = 0; i < 3; i++) R(-2 + i * 2 + Math.round(Math.sin(t * 3 + i)), -10 - ((t * 5 + i * 2) % 6 | 0), 1, 1, 'rgba(255,255,255,.65)'); break;
+    case 'train': R(-9, -5, 9, 5, '#e03a3a'); R(-9, -5, 9, 1, '#ff8a8a'); R(-8, -8, 2, 3, '#2a1424'); R(-3, -8, 3, 3, '#e03a3a'); R(2, -4, 7, 4, '#43b047'); R(2, -4, 7, 1, '#8fdc63');
+      for (const x of [-8, -4, 3, 7]) R(x, -1, 2, 2, '#2a1424'); R(-8 - (t * 4 % 4 | 0), -10 - (t * 4 % 4 | 0), 2, 2, 'rgba(255,255,255,.7)'); break;
+    case 'teddy': R(-3, -5, 7, 5, '#a8693a'); R(-3, -9, 7, 5, '#c98a52'); R(-4, -10, 2, 2, '#a8693a'); R(3, -10, 2, 2, '#a8693a'); R(-2, -8, 1, 1, '#2a1424'); R(2, -8, 1, 1, '#2a1424'); R(0, -6, 1, 1, '#2a1424'); R(-2, -5, 5, 1, '#e03a3a'); break;
+    case 'paint': R(-8, -4, 4, 4, '#e03a3a'); R(-2, -5, 4, 5, '#43b047'); R(4, -4, 4, 4, '#ffd23f'); R(2, -10, 1, 5, '#8a5a2e'); R(2, -11, 1, 2, '#e03a3a'); break;
+    case 'candy': for (let i = 0; i < 3; i++) { const x = -7 + i * 5; for (let j = 0; j < 9; j++) R(x, -j - 1, 2, 1, (j >> 1) % 2 ? '#fff' : '#e03a3a'); R(x + 1, -10, 2, 1, '#e03a3a'); R(x + 2, -9, 1, 1, '#fff'); } break;
+    case 'letters': R(-7, -3, 10, 3, '#fff0c8'); R(-5, -6, 10, 3, '#f3e2bc'); R(-3, -9, 10, 3, '#fff0c8'); R(-2, -8, 2, 2, '#e03a3a'); R(-4, -5, 2, 2, '#e03a3a'); R(-6, -2, 2, 2, '#e03a3a'); break;
+    case 'snowman': R(-3, -5, 7, 5, '#fff'); R(-2, -8, 5, 3, '#fff'); R(-2, -11, 5, 3, '#fff'); R(-2, -14, 5, 3, '#2a1424'); R(-3, -12, 7, 1, '#2a1424'); R(-1, -10, 1, 1, '#2a1424'); R(2, -10, 1, 1, '#2a1424'); R(3, -9, 3, 1, '#ff8a2a'); R(-2, -7, 5, 1, '#e03a3a'); R(-1, -4, 1, 1, '#2a1424'); R(1, -4, 1, 1, '#2a1424'); break;
+    case 'musicbox': R(-6, -5, 12, 5, '#8a4c22'); R(-6, -5, 12, 1, '#c97a3c'); R(-6, -8, 12, 3, '#c97a3c'); R(-5, -7, 10, 1, '#ffd23f');
+      for (let i = 0; i < 2; i++) { const y = -9 - ((t * 5 + i * 3) % 7 | 0), x = -3 + i * 5 + Math.round(Math.sin(t * 2 + i) * 1); R(x, y, 1, 3, '#fff3a0'); R(x - 1, y + 3, 2, 1, '#fff3a0'); } break;
+    case 'gift': R(-5, -6, 10, 6, '#4a8ad8'); R(-5, -6, 10, 1, '#9ad8ff'); R(-1, -6, 2, 6, '#ffd23f'); R(-3, -9, 3, 3, '#ffd23f'); R(1, -9, 3, 3, '#ffd23f'); R(7, -4, 3, 4, '#e03a3a'); break;
+    default: break;
+  }
+}
 const TREE = { ox: 0, oy: 0, lights: [], top: { x: 0, y: 0 } };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -100,6 +122,8 @@ export class Workshop {
     this.elves = { scarf: new ElfActor('scarf', 70, 112), stripe: new ElfActor('stripe', 100, 113), green: new ElfActor('green', 130, 112) };
     Object.values(this.elves).forEach((e) => (e.wander = 8));
     this.onTap = onTap;
+    this.prop = null; this.progress = 0; this.party = null; this.onFrame = null; // taller vivo
+    this.b.imageSmoothingEnabled = false;
     this.t = 0; this.last = performance.now(); this.running = false;
     this.winSnow = Array.from({ length: 22 }, () => ({ x: rnd(10, 48), y: rnd(16, 52), v: rnd(4, 9) }));
     this.sparks = [];
@@ -170,15 +194,37 @@ export class Workshop {
     g.fillStyle = 'rgba(255,140,40,0.10)'; g.fillRect(140, 60, 52, 52);
     // brillos de la lista
     if (Math.floor(t * 1.5) % 4 === 0) { g.fillStyle = '#fff6b0'; g.fillRect(110, 17, 1, 3); g.fillRect(109, 18, 3, 1); }
+    this.drawLiving(g, t);
     // elfos (de atrás hacia adelante)
     // de atrás hacia adelante según su posición, y avisamos para mover las etiquetas
     for (const a of Object.values(this.elves).sort((p, q) => p.y - q.y)) { a.update(dt); a.draw(g); }
     if (this.onMove) this.onMove();
+    if (this.onFrame) this.onFrame(t);
     // chispas
     this.sparks = this.sparks.filter((s) => { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * dt; g.fillStyle = s.col; g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); return s.life > 0; });
     // al canvas visible
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.drawImage(this.buf, 0, 0, this.cv.width, this.cv.height);
+  }
+  // Lo que cambia con los días: nieve en la ventana, regalos que se acumulan, objeto del día y decoración de fiesta
+  drawLiving(g, t) {
+    const sn = 1 + Math.round(this.progress * 3);
+    g.fillStyle = '#ffffff'; g.fillRect(10, 51 - sn, 38, sn + 1);
+    g.fillStyle = '#d6e2ff'; for (let x = 12; x < 48; x += 5) g.fillRect(x, 50 - sn, 3, 1);
+    const n = Math.min(GIFT_SLOTS.length, 2 + Math.round(this.progress * 9));
+    for (let i = 0; i < n; i++) { const [x, y] = GIFT_SLOTS[i]; g.drawImage(gift(i + 1), x, y - 14, 13, 14); }
+    if (this.prop) drawProp(g, this.prop, 168, 56, t);
+    if (this.party) {
+      const sag = (x) => 16 + Math.round(Math.abs(Math.sin((x - 54) * 0.045)) * 3);
+      g.fillStyle = '#fff6e0'; for (let x = 54; x < 142; x++) g.fillRect(x, sag(x), 1, 1);
+      const cols = ['#e03a3a', '#ffd23f', '#4a8ad8', '#43b047', '#f06aa0', '#9a5cd8'];
+      for (let i = 0; i < 12; i++) { const x = 58 + i * 7, y = sag(x) + 1; g.fillStyle = cols[i % 6]; g.fillRect(x, y, 5, 1); g.fillRect(x + 1, y + 1, 3, 1); g.fillRect(x + 2, y + 2, 1, 1); }
+      [[58, 40, '#e03a3a'], [66, 32, '#ffd23f'], [128, 36, '#4a8ad8'], [136, 30, '#f06aa0'], [122, 44, '#43b047']].forEach(([x, y, c], i) => {
+        const by = y + Math.round(Math.sin(t * 1.5 + i) * 2);
+        g.fillStyle = '#d8d0e0'; g.fillRect(x + 3, by + 7, 1, 14);
+        g.fillStyle = c; g.fillRect(x, by + 1, 7, 6); g.fillRect(x + 1, by, 5, 8); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x + 1, by + 1, 1, 2);
+      });
+    }
   }
   elfScreenPos(id) {
     const a = this.elves[id];

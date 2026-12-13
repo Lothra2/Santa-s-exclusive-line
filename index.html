@@ -45,8 +45,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
-<meta name="app-version" content="202612022332">
-<link rel="stylesheet" href="css/style.css?v=202612022332">
+<meta name="app-version" content="202612131414">
+<link rel="stylesheet" href="css/style.css?v=202612131414">
 </head>
 <body>
 <canvas id="sky"></canvas>
@@ -121,6 +121,7 @@
     <div class="countdown">
       <div id="cd-days" class="cd-days"></div>
       <div id="cd-clock" class="cd-clock"></div>
+      <div class="trail"><canvas id="trail-cv" width="192" height="24"></canvas><div id="trail-txt" class="trail-txt"></div></div>
     </div>
     <div class="workshop-wrap">
       <canvas id="workshop-cv" class="stage"></canvas>
@@ -164,6 +165,17 @@
   </section>
 
   <!-- 7. Santa -->
+  <!-- Fiesta de cumpleaños -->
+  <section id="scr-bday" class="screen">
+    <h1 class="title" id="bday-title">🎂 ¡Feliz cumpleaños!</h1>
+    <canvas id="bday-cv" class="stage"></canvas>
+    <div class="dialog" id="bday-dialog"><div id="bday-text" class="dialog-text"></div></div>
+    <button id="bday-blow" class="pix-btn big gold hidden">💨 ¡Soplar las velitas!</button>
+    <div id="bday-letter" class="letter hidden"><div id="bday-letter-text" class="letter-text"></div></div>
+    <button id="bday-done" class="pix-btn big green hidden">🎁 ¡Ir al taller!</button>
+    <button id="bday-skip" class="link-btn hidden">Saltar ›</button>
+  </section>
+
   <section id="scr-santa" class="screen">
     <canvas id="santa-cv" class="stage santa-stage"></canvas>
     <div id="santa-letter" class="letter hidden"><div id="santa-text" class="letter-text"></div></div>
@@ -190,6 +202,6 @@
 <div id="toast" class="toast hidden"></div>
 <canvas id="fx"></canvas>
 
-<script type="module" src="js/app.js?v=202612022332"></script>
+<script type="module" src="js/app.js?v=202612131414"></script>
 </body>
 </html>

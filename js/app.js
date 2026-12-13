@@ -1,13 +1,14 @@
-import { load, S, update, save, KIDS, today, daysLeft, christmas, calendarDays, starsOf, uid, parseDay, addDays, exportData, importData, resetAll, applySetup } from './store.js';
+import { load, S, update, save, KIDS, today, daysLeft, birthdayThisYear, christmas, calendarDays, starsOf, uid, parseDay, addDays, exportData, importData, resetAll, applySetup } from './store.js';
 import { t, lang, elfName, ELF_INFO } from './i18n.js';
 import * as A from './audio.js';
 import { initSky, trigger as skyFx, confettiBurst } from './sky.js';
 import { Workshop } from './workshop.js';
 import { ElfActor, SantaActor } from './actors.js';
-import { elf, phone, icon, bigIcon, gift, smallStar, ELF_IDS, pine, treeStar } from './sprites.js';
+import { elf, phone, icon, bigIcon, gift, smallStar, ELF_IDS, pine, treeStar, sleigh, reindeer } from './sprites.js';
+import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME } from './living.js';
 import { toURL } from './pix.js';
 import { dayContent, TAP_LINES } from './content.js';
-import { elfReply, elfGreeting, santaMessage, hasKimi, testKimi, extractMemories, serverStatus, transcribe, serverReady } from './brain.js';
+import { elfReply, elfGreeting, santaMessage, hasKimi, testKimi, extractMemories, serverStatus, transcribe, serverReady, elfWelcome } from './brain.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -62,6 +63,7 @@ async function pixelWipe(mid) {
 let current = 'phone';
 const leaveHooks = {};
 async function go(name, opts = {}) {
+  if (name === 'hub' && !opts.noBday) { const due = bdayDue(); if (due) { name = 'bday'; opts = { ...opts, kid: due }; } }
   if (leaveHooks[current]) leaveHooks[current]();
   if (!$('#modal').classList.contains('hidden')) { modalLocked = false; closeModal(); }
   A.stopVoice();
@@ -69,7 +71,7 @@ async function go(name, opts = {}) {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     $(`#scr-${name}`).classList.add('active');
     $('#topbar').classList.toggle('hidden', name === 'phone' || name === 'gate');
-    $('#btn-back').style.visibility = ['hub', 'who', 'naming'].includes(name) ? 'hidden' : 'visible';
+    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday'].includes(name) ? 'hidden' : 'visible';
     current = name;
   };
   if (opts.instant) await doSwitch(); else await pixelWipe(doSwitch);
@@ -476,6 +478,7 @@ ENTER.hub = async () => {
   if (!A.currentSong() || A.currentSong() === 'silent') A.playSong(Math.random() < 0.5 ? 'jingle' : 'deck', { vol: 0.7 });
   if (!workshop) { workshop = new Workshop($('#workshop-cv'), { onTap: hubTap }); workshop.onMove = moveTags; }
   workshop.start();
+  paintLiving();
   requestAnimationFrame(() => { workshop.resize(); placeTags(); });
   leaveHooks.hub = () => workshop.stop();
   // insignia del calendario
@@ -483,9 +486,15 @@ ENTER.hub = async () => {
   $('#cal-badge').classList.toggle('hidden', !!(tday && tday.opened));
   await sleep(700);
   if (current !== 'hub') return;
+  // cuántos días pasaron desde la última visita de esta niña (una vez por sesión)
+  const key = S().kid; ENTER.hub.welcomed = ENTER.hub.welcomed || {};
+  const needWelcome = !ENTER.hub.welcomed[key];
+  const lastV = (S().lastVisit || {})[key];
+  const away = lastV ? Math.max(0, daysBetween(lastV, today())) : null;
+  if (needWelcome) { ENTER.hub.welcomed[key] = true; update((s) => { s.lastVisit = { ...(s.lastVisit || {}), [key]: today() }; }); }
   if (!(await showReports())) {
-    if (!(tday && tday.opened) && !ENTER.hub.told) { ENTER.hub.told = true; hubSay('green', lang() === 'es' ? '¡Hay un regalo nuevo en el calendario mágico!' : "There's a new gift in the magic calendar!"); }
-    else if (!ENTER.hub.greeted) { ENTER.hub.greeted = true; const id = ELF_IDS[Math.floor(Math.random() * 3)]; hubSay(id, lang() === 'es' ? `¡Hola, ${kidNames(S().kid)}! Toca a un elfo.` : `Hi, ${kidNames(S().kid)}! Tap an elf.`); }
+    if (needWelcome) await hubWelcome(away);
+    if (current === 'hub' && !(tday && tday.opened) && !ENTER.hub.told) { ENTER.hub.told = true; await hubSay('green', '¡Hay un regalo nuevo en el calendario mágico!'); }
   }
 };
 // El nombre del elfo del medio va sobre su cabeza, así los nombres largos nunca chocan
@@ -497,14 +506,14 @@ function placeTags() {
   const box = $('#elf-tags');
   box.innerHTML = ELF_IDS.map((id) => { const p = workshop.elfScreenPos(id); return `<div class="elf-tag ${id === 'stripe' ? 'up' : ''}" data-id="${id}" style="left:${p.x * 100}%;top:${tagTop(id, p) * 100}%">${esc(elfName(id))}</div>`; }).join('');
 }
-async function hubSay(id, text) {
+async function hubSay(id, text, keep = false) {
   if (!workshop) return;
   const a = workshop.elves[id];
-  const bub = $('#hub-bubble'); bub.classList.remove('hidden'); bub.innerHTML = `<b>${esc(elfName(id))}:</b> ${esc(text)}`;
+  const bub = $('#hub-bubble'); clearTimeout(hubSay.t); bub.classList.remove('hidden'); bub.innerHTML = `<b>${esc(elfName(id))}:</b> ${esc(text)}`;
   a.talking = true;
   await A.speak(text, { who: id, lang: lang() });
   a.talking = false;
-  setTimeout(() => bub.classList.add('hidden'), 1200);
+  if (!keep) hubSay.t = setTimeout(() => bub.classList.add('hidden'), 1200);
 }
 function hubTap(what) {
   A.unlock();
@@ -817,6 +826,7 @@ async function openDay(d, i, cell) {
       ${info.msg ? `<p class="from-parents">💌 ${esc(info.msg)}</p>` : ''}
       ${info.hint ? `<div class="hint">🔍 ${t('calHint')}: ${esc(info.hint)}</div>` : ''}
       ${thatDay.length ? `<div class="that-day"><b>${t('calThatDay')}</b><br>${thatDay.join('<br>')}</div>` : ''}
+      ${c.kid ? '<button class="pix-btn gold" id="day-bday">🎂 Ver la fiesta otra vez</button>' : ''}
       <button class="pix-btn green" id="day-ok">${t('calClose')}</button>
     </div>`;
   const box = openModal(html, () => { A.stopSong(); A.playSong('wish', { vol: 0.5 }); ENTER.cal(); });
@@ -840,6 +850,7 @@ async function openDay(d, i, cell) {
   }
   box.querySelector('#day-body').classList.remove('hidden');
   box.querySelector('#day-ok').onclick = () => { A.sfx.tap(); closeModal(); };
+  const bdBtn = box.querySelector('#day-bday'); if (bdBtn) bdBtn.onclick = () => { A.sfx.tap(); modalClose = null; closeModal(); go('bday', { kid: c.kid, replay: true }); };
   if (c.song) A.playSong(c.song, { loop: false, vol: 0.8 });
   const reader = c.kid || c.type === 'joke' ? 'stripe' : c.type === 'mission' ? 'green' : 'scarf';
   let text = c.text; if (info.hint) text += lang() === 'es' ? ` Pista secreta: ${info.hint}` : ` Secret clue: ${info.hint}`;
@@ -1185,6 +1196,216 @@ $('#btn-sound').addEventListener('click', () => {
   if (!S().muted) A.sfx.jingle();
 });
 
+/* ================== Taller vivo: camino del trineo, objeto del día y saludo ================== */
+function sleighProgress() {
+  const x = today(christmas());
+  const startA = addDays(x, -30);
+  const start = S().launch < startA ? S().launch : startA;
+  const tot = Math.max(1, daysBetween(start, x));
+  return Math.max(0, Math.min(1, daysBetween(start, today()) / tot));
+}
+function paintLiving() {
+  if (!workshop) return;
+  const td = today(), news = newsOfDay(td), p = sleighProgress(), bd = bdayDay();
+  workshop.prop = news.prop; workshop.progress = p; workshop.party = bd ? bd.name : null;
+  const days = daysLeft();
+  $('#trail-txt').textContent = days === 0 ? '🎅 ¡Santa ya pasó por tu casa!' : `🛷 El trineo va por el ${Math.round(p * 100)}% del camino`;
+  workshop.onFrame = drawTrail;
+}
+let trailCtx = null;
+function drawTrail(t) {
+  const cv = $('#trail-cv'); if (!cv || !workshop) return;
+  const g = trailCtx || (trailCtx = cv.getContext('2d')); g.imageSmoothingEnabled = false;
+  const W = 192, H = 24, p = workshop.progress;
+  g.fillStyle = '#0f1440'; g.fillRect(0, 0, W, H); g.fillStyle = '#1a2160'; g.fillRect(0, 7, W, 6);
+  for (let i = 0; i < 16; i++) { g.fillStyle = Math.sin(t * 2 + i) > 0 ? '#ffffff' : '#6f78b8'; g.fillRect((i * 37) % W, (i * 11) % 12, 1, 1); }
+  g.fillStyle = '#e9efff'; g.fillRect(0, 20, W, 4); g.fillStyle = '#c4d0f0'; for (let x = 0; x < W; x += 6) g.fillRect(x, 21 + (x % 4 ? 1 : 0), 3, 1);
+  // Polo Norte (izquierda): montaña con bastón
+  for (let y = 8; y < 20; y++) { const hw = y - 8; g.fillStyle = hw < 3 ? '#ffffff' : '#7f93d6'; g.fillRect(14 - hw, y, hw * 2 + 1, 1); }
+  for (let j = 0; j < 8; j++) { g.fillStyle = (j >> 1) % 2 ? '#fff' : '#e03a3a'; g.fillRect(27, 12 + j, 2, 1); } g.fillStyle = '#ffd23f'; g.fillRect(26, 10, 4, 2);
+  // tu casa (derecha)
+  g.fillStyle = '#7a3b2e'; g.fillRect(170, 13, 16, 8); g.fillStyle = '#f4f8ff'; for (let j = 0; j < 4; j++) g.fillRect(168 + j, 9 + j, 20 - j * 2, 1);
+  g.fillStyle = '#4a2a22'; g.fillRect(182, 6, 3, 4); g.fillStyle = Math.sin(t * 2) > -0.5 ? '#ffd86b' : '#e8a640'; g.fillRect(174, 15, 4, 4); g.fillRect(181, 15, 3, 4);
+  // camino
+  const px = 34 + p * (160 - 34);
+  for (let x = 34; x <= 160; x += 4) { g.fillStyle = x <= px ? '#ffd23f' : '#3a4390'; g.fillRect(x, 17, 2, 1); }
+  for (let k = 0; k < 6; k++) { const sx = px - 22 - k * 5; if (sx > 32 && Math.sin(t * 6 + k) > -0.3) { g.fillStyle = k % 2 ? '#fff6b0' : '#ffd23f'; g.fillRect(Math.round(sx), 12 + ((k * 3) % 5), 1, 1); } }
+  const bob = Math.round(Math.sin(t * 3) * 1);
+  g.drawImage(sleigh(), 0, 0, 34, 22, Math.round(px - 20), 4 + bob, 17, 11);
+  for (let i = 0; i < 2; i++) g.drawImage(reindeer((Math.floor(t * 5) + i) % 2, i === 1), 0, 0, 24, 18, Math.round(px - 3 + i * 11), 6 + bob, 12, 9);
+}
+// Las noticias usan los nombres que las niñas les pusieron a los elfos en este dispositivo
+const fillNames = (txt) => txt.replace(/\{(scarf|stripe|green)\}/g, (_, id) => elfName(id));
+async function hubWelcome(away) {
+  if (!workshop || current !== 'hub') return;
+  const kid = S().kid, td = today(), news = { ...newsOfDay(td) }, elfId = news.elf, days = daysLeft();
+  news.es = fillNames(news.es);
+  const K = kidNames(kid), plural = kid === 'both', fem = plural ? 'as' : 'a';
+  const nav = days === 0 ? '¡Hoy es Navidad!' : days === 1 ? '¡Mañana es Navidad!' : `Faltan ${days} días para Navidad.`;
+  const tpl = away === null ? `¡Hola, ${K}! ¡Bienvenid${fem} al taller de Santa! ${news.es} ${nav}`
+    : away >= 2 ? `¡${K}! ¡Hace ${away} días que no hablamos! ${plural ? 'Las' : 'Te'} extrañamos muchísimo. ${news.es} ${nav}`
+    : away === 1 ? `¡${K}, qué alegría ${plural ? 'verlas' : 'verte'} otra vez! ${news.es} ${nav}`
+    : `¡${K}, volvieron! Aquí seguimos trabajando. ${news.es}`.replace('volvieron', plural ? 'volvieron' : 'volviste');
+  const a = workshop.elves[elfId]; a.do('wave');
+  const bub = $('#hub-bubble'); clearTimeout(hubSay.t); bub.classList.remove('hidden'); bub.innerHTML = `<b>${esc(elfName(elfId))}:</b> …`;
+  let text = tpl;
+  if (hasKimi()) { try { text = await Promise.race([elfWelcome(elfId, kid, { away, newsText: news.es, days }), sleep(6000).then(() => tpl)]) || tpl; } catch (e) { text = tpl; } }
+  const parts = chunkSentences(text, 12);
+  let ready = A.prepareVoice(elfId, 'es', parts[0], 8000);
+  for (let i = 0; i < parts.length; i++) {
+    await ready;
+    if (current !== 'hub') { bub.classList.add('hidden'); return; }
+    if (i + 1 < parts.length) ready = A.prepareVoice(elfId, 'es', parts[i + 1], 8000);
+    await hubSay(elfId, parts[i], i < parts.length - 1);
+  }
+}
+
+/* ================== Fiesta de cumpleaños ================== */
+function bdayDay(now = new Date()) {
+  const td = today(now), y = now.getFullYear();
+  for (const k of ['sophie', 'alana']) { const dd = daysBetween(birthdayThisYear(k, y).date, td); if (dd >= 0 && dd <= 2) return { kid: k, name: KID_NAME[k], diff: dd }; }
+  return null;
+}
+function bdayDue(kid = S().kid, now = new Date()) {
+  const kids = kid === 'both' ? ['sophie', 'alana'] : [kid];
+  const td = today(now), y = now.getFullYear();
+  for (const k of kids) {
+    const dd = daysBetween(birthdayThisYear(k, y).date, td);
+    if (dd >= 0 && dd <= 2 && !(S().bdaySeen || {})[`${k}${y}`]) return k;
+  }
+  return null;
+}
+let bdayRun = 0, bdayMic = null;
+function stopBlowMic() { if (bdayMic) { bdayMic(); bdayMic = null; } }
+// Soplar con el micrófono: solo si el permiso ya fue concedido antes (no pide nada nuevo). Tocar siempre funciona.
+async function startBlowMic(onBlow) {
+  try {
+    if (!navigator.permissions || !navigator.mediaDevices) return;
+    const perm = await navigator.permissions.query({ name: 'microphone' });
+    if (perm.state !== 'granted') return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC();
+    const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
+    const data = new Uint8Array(an.fftSize); let loudSince = 0, lastBlow = 0;
+    const iv = setInterval(() => {
+      an.getByteTimeDomainData(data); let sum = 0; for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+      const rms = Math.sqrt(sum / data.length), now = performance.now();
+      if (A.isSpeaking()) { loudSince = 0; return; }
+      if (rms > 0.2) { if (!loudSince) loudSince = now; if (now - loudSince > 280 && now - lastBlow > 650) { lastBlow = now; onBlow(); } } else loudSince = 0;
+    }, 60);
+    bdayMic = () => { clearInterval(iv); try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {} try { ac.close(); } catch (e) {} };
+  } catch (e) {}
+}
+ENTER.bday = async (opts = {}) => {
+  const run = ++bdayRun; const alive = () => run === bdayRun && current === 'bday';
+  const kid = opts.kid || bdayDue() || (S().kid === 'both' ? 'sophie' : S().kid);
+  const name = KID_NAME[kid], y = new Date().getFullYear(), b = birthdayThisYear(kid, y);
+  const late = daysBetween(b.date, today()) > 0;
+  const L = bdayLines(name, b.turns, late);
+  const T = $('#bday-text'), blowBtn = $('#bday-blow'), letter = $('#bday-letter'), doneBtn = $('#bday-done'), skipBtn = $('#bday-skip');
+  $('#bday-title').textContent = late ? `🎂 ¡Feliz cumple atrasado, ${name}!` : `🎂 ¡Feliz cumple, ${name}!`;
+  [blowBtn, letter, doneBtn, skipBtn].forEach((e) => e.classList.add('hidden'));
+  $('#bday-dialog').classList.remove('hidden'); T.textContent = ''; T.style.minHeight = ''; $('#bday-letter-text').textContent = '';
+  // ---- escena ----
+  const cv = $('#bday-cv'); const W = 224, H = 120; const st = makeStage(cv, W, H);
+  const elves = { scarf: new ElfActor('scarf', 34, 117), stripe: new ElfActor('stripe', 112, 80), green: new ElfActor('green', 190, 117) };
+  const n = b.turns; const lit = Array(n).fill(true);
+  const xs = Array.from({ length: n }, (_, i) => (n === 1 ? 111 : Math.round(100 + i * (22 / (n - 1)))));
+  let smoke = [], confetti = [], party = false, tt = 0, last = performance.now(), blowing = false;
+  const letterP = santaMessage(kid, 'es').catch(() => '');
+  const colsP = ['#e03a3a', '#ffd23f', '#4a8ad8', '#43b047', '#f06aa0', '#9a5cd8'];
+  const frame = (now) => {
+    if (!alive()) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt; const g = st.b;
+    for (let x = 0; x < W; x += 14) { g.fillStyle = (x / 14) % 2 ? '#43238a' : '#3a1d6e'; g.fillRect(x, 0, 14, 100); }
+    for (let i = 0; i < 18; i++) { const sx = 6 + (i * 47) % (W - 12), sy = 44 + (i * 13) % 44; g.fillStyle = Math.sin(tt * 2 + i) > 0 ? '#ffd23f' : '#c99a1c'; g.fillRect(sx - 1, sy, 3, 1); g.fillRect(sx, sy - 1, 1, 3); }
+    g.fillStyle = '#a0663a'; g.fillRect(0, 100, W, 20); g.fillStyle = '#7a4a2a'; g.fillRect(0, 100, W, 1); for (let x = 0; x < W; x += 28) g.fillRect(x, 100, 1, 20);
+    // guirnalda de banderines
+    const sag = (x) => 7 + Math.round(Math.abs(Math.sin(x * 0.03)) * 4);
+    g.fillStyle = '#fff6e0'; for (let x = 0; x < W; x++) g.fillRect(x, sag(x), 1, 1);
+    for (let i = 0; i < 21; i++) { const x = 4 + i * 10.6, yy = sag(x) + 1; g.fillStyle = colsP[i % 6]; g.fillRect(Math.round(x), yy, 6, 1); g.fillRect(Math.round(x) + 1, yy + 1, 4, 1); g.fillRect(Math.round(x) + 2, yy + 2, 2, 1); g.fillRect(Math.round(x) + 2, yy + 3, 1, 1); }
+    // letrero
+    g.textAlign = 'center'; g.font = '9px "Press Start 2P", monospace'; g.fillStyle = '#2a1424'; g.fillText('FELIZ CUMPLE', W / 2 + 1, 27); g.fillStyle = '#ffd23f'; g.fillText('FELIZ CUMPLE', W / 2, 26);
+    // globos
+    [[8, 50, '#e03a3a'], [22, 40, '#ffd23f'], [206, 48, '#4a8ad8'], [192, 38, '#f06aa0'], [52, 56, '#43b047'], [168, 54, '#9a5cd8']].forEach(([x, y0, c], i) => {
+      const by = y0 + Math.round(Math.sin(tt * 1.4 + i) * 3);
+      g.fillStyle = '#d8d0e0'; g.fillRect(x + 3, by + 8, 1, 100 - by - 8); g.fillStyle = c; g.fillRect(x, by + 1, 7, 7); g.fillRect(x + 1, by, 5, 9); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x + 1, by + 1, 1, 3);
+    });
+    elves.stripe.update(dt); elves.stripe.draw(g);
+    // mesa y torta
+    g.fillStyle = '#e03a3a'; g.fillRect(60, 98, 104, 22); g.fillStyle = '#fff'; g.fillRect(60, 98, 104, 2); for (let x = 62; x < 164; x += 8) g.fillRect(x, 100, 4, 2);
+    g.fillStyle = '#8a5432'; g.fillRect(56, 96, 112, 3);
+    g.fillStyle = '#f06aa0'; g.fillRect(78, 88, 68, 10); g.fillStyle = '#fff'; g.fillRect(78, 88, 68, 2); for (let x = 80; x < 146; x += 6) g.fillRect(x, 90, 2, 2 + (x % 12 ? 1 : 0));
+    g.fillStyle = '#fff6e0'; g.fillRect(88, 78, 48, 10); g.fillStyle = '#f9a8c7'; g.fillRect(88, 82, 48, 2); g.fillStyle = '#fff'; g.fillRect(88, 78, 48, 2);
+    g.fillStyle = '#f06aa0'; g.fillRect(98, 70, 28, 8); g.fillStyle = '#fff'; g.fillRect(98, 70, 28, 2);
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = ['#4a8ad8', '#ffd23f', '#e03a3a'][i % 3]; g.fillRect(xs[i], 64, 2, 6);
+      if (lit[i]) { const fl = Math.floor(tt * 9 + i) % 2; g.fillStyle = '#ff8a2a'; g.fillRect(xs[i], 60 + fl, 2, 4 - fl); g.fillStyle = '#ffe27a'; g.fillRect(xs[i], 61 + fl, 1, 2); }
+    }
+    if (lit.some(Boolean)) { g.fillStyle = 'rgba(255,200,90,.10)'; g.fillRect(90, 52, 44, 26); }
+    smoke = smoke.filter((s) => (s.life -= dt) > 0); smoke.forEach((s) => { s.y -= 10 * dt; g.fillStyle = `rgba(220,220,235,${Math.min(0.7, s.life / 1.6)})`; g.fillRect(Math.round(s.x + Math.sin(s.life * 8)), Math.round(s.y), 1, 2); });
+    elves.scarf.update(dt); elves.scarf.draw(g); elves.green.update(dt); elves.green.draw(g);
+    // confeti
+    if (party && Math.random() < 0.8) for (let i = 0; i < 2; i++) confetti.push({ x: Math.random() * W, y: -2, vx: (Math.random() - 0.5) * 12, vy: 18 + Math.random() * 20, c: colsP[Math.floor(Math.random() * 6)], life: 6 });
+    confetti = confetti.filter((c) => (c.life -= dt) > 0 && c.y < H); confetti.forEach((c) => { c.x += c.vx * dt; c.y += c.vy * dt; g.fillStyle = c.c; g.fillRect(Math.round(c.x), Math.round(c.y), 2, 1); });
+    st.c.imageSmoothingEnabled = false; st.c.drawImage(st.buf, 0, 0, cv.width, cv.height);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  leaveHooks.bday = () => { bdayRun++; stopBlowMic(); A.stopSong(0.3); };
+  // ---- guion ----
+  const say = async ([who, text]) => {
+    if (!alive()) return;
+    const isCoro = who === 'coro', actor = elves[who];
+    if (isCoro) Object.values(elves).forEach((e) => { e.do(text.startsWith('Cumpleaños') ? 'dance' : 'cheer'); e.talking = true; });
+    else if (actor) actor.do('hop');
+    await sayIn(T, text, { who, actor });
+    if (isCoro) Object.values(elves).forEach((e) => (e.talking = false));
+  };
+  const finish = () => { A.sfx.tap(); go('hub', { noBday: true }); };
+  const markSeen = () => update((s) => { s.bdaySeen = s.bdaySeen || {}; s.bdaySeen[`${kid}${y}`] = Date.now(); });
+  A.playSong('birthday', { vol: 0.4 }); skyFx('birthday'); A.sfx.sparkle();
+  await sleep(900);
+  for (const k of ['sorpresa', 'quien', 'edad', 'cantar', 'cancion', 'deseo']) { if (!alive()) return; await say(L[k]); }
+  if (!alive()) return;
+  // ---- velitas ----
+  skipBtn.classList.remove('hidden'); skipBtn.onclick = () => { markSeen(); finish(); };
+  A.stopSong(0.6);
+  let allOutResolve; const allOut = new Promise((r) => (allOutResolve = r));
+  const per = Math.max(1, Math.ceil(n / 3));
+  const blowSome = (k) => {
+    if (!blowing) return;
+    const idx = lit.map((v, i) => (v ? i : -1)).filter((i) => i >= 0).slice(0, k);
+    if (!idx.length) return;
+    A.sfx.whoosh(); idx.forEach((i) => { lit[i] = false; smoke.push({ x: xs[i], y: 60, life: 1.6 }); });
+    Object.values(elves).forEach((e) => e.do('hop'));
+    if (!lit.some(Boolean)) allOutResolve();
+  };
+  blowing = true; blowBtn.classList.remove('hidden'); blowBtn.onclick = () => blowSome(per); cv.onclick = () => blowSome(per);
+  startBlowMic(() => blowSome(per));
+  for (let i = 0; i < 6 && alive(); i++) {
+    const done = await Promise.race([allOut.then(() => true), sleep(14000).then(() => false)]);
+    if (done) break;
+    if (alive() && lit.some(Boolean)) await say(L.animo);
+  }
+  await allOut;
+  if (!alive()) return;
+  // ---- celebración ----
+  blowing = false; stopBlowMic(); blowBtn.classList.add('hidden'); skipBtn.classList.add('hidden'); markSeen();
+  party = true; confettiBurst(); skyFx('birthday'); A.sfx.fanfare(); A.sfx.jingle();
+  A.playSong('birthday', { loop: false, vol: 0.5 });
+  await say(L.logro); await say(L.feliz); await say(L.santa);
+  if (!alive()) return;
+  const text = (await letterP) || '';
+  if (text) await A.prepareVoice('santa', 'es', text, 20000);
+  if (!alive()) return;
+  $('#bday-dialog').classList.add('hidden'); letter.classList.remove('hidden');
+  doneBtn.classList.remove('hidden'); doneBtn.onclick = finish; // se puede ir al taller en cualquier momento
+  const lt = $('#bday-letter-text'); const obs = new MutationObserver(() => { letter.scrollTop = letter.scrollHeight; }); obs.observe(lt, { childList: true, characterData: true, subtree: true });
+  await sayIn(lt, text || '¡Feliz cumpleaños! Santa y los elfos te quieren muchísimo.', { who: 'santa', speed: 22 });
+  obs.disconnect();
+};
+
 /* ================== versión nueva: recargar sola ==================
    Android deja la app guardada en memoria por días, así que revisamos al volver a ella y cada 20 minutos.
    Esperamos a que la versión nueva tenga 11 minutos publicada: GitHub guarda cada archivo hasta 10 minutos,
@@ -1355,6 +1576,7 @@ $$('#gate-pad button').forEach((b) => b.addEventListener('click', async () => {
   await sleep(350);
   if (gateBuf === GATE_CODE) {
     sessionStart = Date.now(); // entrar con la clave cuenta como abrir la app: salen las estrellas pendientes
+    ENTER.hub.welcomed = {}; ENTER.hub.told = false; // y los elfos las reciben de nuevo
     $('#gate-slots').classList.add('good'); A.stopVoice();
     A.sfx.unwrap(); for (let i = 0; i <= 10; i++) { gateOpen = i / 10; await sleep(40); }
     A.sfx.fanfare(); confettiBurst(); skyFx('fireworks'); gateSanta.do('laugh');
@@ -1376,5 +1598,5 @@ $$('#gate-pad button').forEach((b) => b.addEventListener('click', async () => {
 }));
 // Para pruebas: ?go=hub
 const q = new URLSearchParams(location.search);
-if (q.get('go')) { A.unlock(); go(q.get('go'), { instant: true }); }
+if (q.get('go')) { A.unlock(); go(q.get('go'), { instant: true, kid: q.get('kid') || undefined, replay: !!q.get('replay') }); }
 else ENTER.gate();

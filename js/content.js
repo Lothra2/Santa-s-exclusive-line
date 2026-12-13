@@ -1,5 +1,6 @@
 // Contenido mágico: sorpresas del calendario, respuestas de respaldo y mensajes de Santa.
-import { KIDS, birthdayThisYear, daysLeft, starsOf, diaryRecent, S } from './store.js';
+import { KIDS, birthdayThisYear, daysLeft, starsOf, diaryRecent, S, today } from './store.js';
+import { daysBetween } from './living.js';
 
 // type: fact | mission | joke | activity | magic.  anim: efecto en el cielo o el taller
 export const POOL = [
@@ -127,6 +128,8 @@ export function offlineSanta({ lang, kid }) {
   const diary = diaryRecent(5).slice(-1)[0];
   const parts = [];
   parts.push(es ? `¡Jo, jo, jo! Querida${kid === 'both' ? 's' : ''} ${name}:` : `Ho, ho, ho! Dear ${name}:`);
+  const bd = ['sophie', 'alana'].filter((k) => (kid === 'both' || kid === k) && daysBetween(birthdayThisYear(k).date, today()) >= 0 && daysBetween(birthdayThisYear(k).date, today()) <= 2)[0];
+  if (bd && es) parts.push(`¡Feliz cumpleaños, ${KIDS[bd].name}! Hoy cumples ${birthdayThisYear(bd).turns} años y en el Polo Norte los renos llevan gorritos de fiesta. Eres una niña valiente, cariñosa y muy querida, y Santa le pide a Dios que este nuevo año de tu vida venga lleno de alegría.`);
   parts.push(es ? `Aquí en el Polo Norte está nevando suavecito y los elfos me cuentan cosas maravillosas de ustedes.` : 'Here at the North Pole the snow is falling softly and the elves tell me wonderful things about you.');
   if (good.length) parts.push(es ? `Me enteré de que ${good.join(' y también que ')}. ¡Eso me hizo sonreír muchísimo!` : `I heard that ${good.join(', and also that ')}. That made me smile so much!`);
   else if (diary) parts.push(es ? `Me contaron que ${diary.text}.` : `I heard that ${diary.text}.`);

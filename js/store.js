@@ -35,6 +35,8 @@ function fresh() {
     memories: [], // {id, date, kid, text} recuerdos que salen de las conversaciones
     memCursor: { sophie: 0, alana: 0, both: 0 },
     voiceServer: { url: '', token: '' }, // puente de voces Fish Audio (Cloudflare Worker)
+    bdaySeen: {}, // fiestas de cumpleaños ya vistas: 'sophie2026': ts
+    lastVisit: {}, // última vez que cada niña llegó al taller: 'YYYY-MM-DD'
   };
 }
 
