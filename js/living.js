@@ -80,3 +80,12 @@ export function chunkSentences(text, maxWords = 12) {
   }
   return out;
 }
+
+// El gran sueño de los elfos: para cuando los elfos de la casa no se movieron
+export const SLEEP_LINES = {
+  santa: ['santa', 'Shhh… ¡Jo, jo, jo, bajito! Mis elfos trabajaron tantísimo que cayeron en un sueño profundo. Por eso no se movieron de su lugar ni hicieron travesuras. ¿Me ayudas a despertarlos? Toca la campana mágica.'],
+  bostezo: ['stripe', '¡Uaaah! ¡Qué sueño tan profundo! ¿Cuánto tiempo dormimos?'],
+  cansados: ['scarf', 'Es que trabajamos muchísimo envolviendo regalos. Quedamos tan cansados como papá cuando trabaja mucho.'],
+  perdon: ['green', 'Por eso no pudimos hacer travesuras. ¡Perdón por dejarte esperando!'],
+  energia: ['coro', '¡Pero ya recargamos toda la energía! ¡Prepárate, que vuelven las travesuras!'],
+};

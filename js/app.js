@@ -5,7 +5,7 @@ import { initSky, trigger as skyFx, confettiBurst } from './sky.js';
 import { Workshop } from './workshop.js';
 import { ElfActor, SantaActor } from './actors.js';
 import { elf, phone, icon, bigIcon, gift, smallStar, ELF_IDS, pine, treeStar, sleigh, reindeer } from './sprites.js';
-import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME } from './living.js';
+import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME, SLEEP_LINES } from './living.js';
 import { toURL } from './pix.js';
 import { dayContent, TAP_LINES } from './content.js';
 import { elfReply, elfGreeting, santaMessage, hasKimi, testKimi, extractMemories, serverStatus, transcribe, serverReady, elfWelcome } from './brain.js';
@@ -64,6 +64,7 @@ let current = 'phone';
 const leaveHooks = {};
 async function go(name, opts = {}) {
   if (name === 'hub' && !opts.noBday) { const due = bdayDue(); if (due) { name = 'bday'; opts = { ...opts, kid: due }; } }
+  if (name === 'hub' && !opts.noSleep && sleepDue()) name = 'sleep';
   if (leaveHooks[current]) leaveHooks[current]();
   if (!$('#modal').classList.contains('hidden')) { modalLocked = false; closeModal(); }
   A.stopVoice();
@@ -71,7 +72,7 @@ async function go(name, opts = {}) {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     $(`#scr-${name}`).classList.add('active');
     $('#topbar').classList.toggle('hidden', name === 'phone' || name === 'gate');
-    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday'].includes(name) ? 'hidden' : 'visible';
+    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep'].includes(name) ? 'hidden' : 'visible';
     current = name;
   };
   if (opts.instant) await doSwitch(); else await pixelWipe(doSwitch);
@@ -171,7 +172,7 @@ async function callNorthPole() {
   disp.textContent = '12-25 ★';
   await sleep(300);
   $('#phone-msg').textContent = t('ringing');
-  if (S().elvesAway) { await santaVoicemail(); return; } // contestador de los elfos
+  if (S().elvesAway && !sleepPending()) { await santaVoicemail(); return; } // contestador de los elfos
   for (let i = 0; i < 2; i++) { A.sfx.ring(); await sleep(1200); }
   $('#phone-msg').textContent = t('connecting');
   A.sfx.static(1.3); skyFx('aurora');
@@ -179,7 +180,8 @@ async function callNorthPole() {
   A.sfx.connect(); skyFx('sparkle');
   $('#phone-msg').textContent = '✨ ' + t('connected') + ' ✨';
   await sleep(700);
-  await A.speak(t('phoneHello'), { who: 'stripe', lang: lang() });
+  if (sleepFresh()) { $('#phone-msg').textContent = '😴 Zzz… Zzz…'; for (let i = 0; i < 3; i++) { A.sfx.whoosh(); await sleep(900); } }
+  else await A.speak(t('phoneHello'), { who: 'stripe', lang: lang() });
   await sleep(200);
   cancelAnimationFrame(phoneRAF);
   go('who');
@@ -1039,6 +1041,9 @@ function renderPanel() {
     body = `<h3>🏠 Elfos en casa</h3>
       <p class="help">Cuando está activado, si llaman al Polo Norte contesta el contestador mágico: los tres elfos dicen que están en la casa jugando y haciendo travesuras, y que responderán cuando vuelvan al taller. También se cambia dejando presionado 1 segundo el puntito casi invisible abajo a la izquierda del teléfono rojo.</p>
       <div class="seg"><button data-away="1" class="${s.elvesAway ? 'on' : ''}">🏠 En casa (no contestan)</button><button data-away="0" class="${!s.elvesAway ? 'on' : ''}">🎅 En el Polo Norte</button></div>
+      <h3>😴 El gran sueño</h3>
+      <p class="help">Para la noche en que los elfos de la casa no se movieron. La próxima vez que una de las niñas llame, encuentra a los tres elfos dormidos en el taller. Santa le explica que trabajaron tanto que cayeron en un sueño profundo, y ella los despierta con la campana mágica. Cada una lo ve una sola vez y dura activo hasta 2 días.</p>
+      <div class="seg"><button data-sleep="1" class="${sleepPending() ? 'on' : ''}">😴 Activado</button><button data-sleep="0" class="${!sleepPending() ? 'on' : ''}">☀️ Apagado</button></div>
       <label>${p('who')}</label>${whoSeg(parentWho)}
       <h3>📖 ${p('diary')}</h3><p class="help">${p('diaryHelp')}</p>
       <textarea id="pd-text" class="pix-input"></textarea><button id="pd-save" class="pix-btn green">${p('saveDiary')}</button>
@@ -1099,6 +1104,7 @@ function bindPanel() {
   const r = $('#parents-root');
   r.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { parentsTab = b.dataset.tab; renderPanel(); });
   r.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => { parentWho = b.dataset.who; renderPanel(); });
+  r.querySelectorAll('[data-sleep]').forEach((b) => b.onclick = () => { const on = b.dataset.sleep === '1'; update((s) => { s.sleepArm = on ? today() : 'off'; s.sleepSeen = {}; }); toast(on ? '😴 Listo: en la próxima llamada los elfos estarán dormidos' : '☀️ El gran sueño quedó apagado'); renderPanel(); });
   r.querySelectorAll('[data-away]').forEach((b) => b.onclick = () => { update((s) => (s.elvesAway = b.dataset.away === '1')); if (window.paintAwayDot) window.paintAwayDot(); toast(S().elvesAway ? '🏠 Elfos en casa: contesta su contestador mágico' : '🎅 Elfos de vuelta en el Polo Norte'); renderPanel(); });
   r.querySelector('#pp-close').onclick = () => go(homeScreen());
   const on = (id, fn) => { const el = r.querySelector(id); if (el) el.onclick = fn; };
@@ -1404,6 +1410,134 @@ ENTER.bday = async (opts = {}) => {
   const lt = $('#bday-letter-text'); const obs = new MutationObserver(() => { letter.scrollTop = letter.scrollHeight; }); obs.observe(lt, { childList: true, characterData: true, subtree: true });
   await sayIn(lt, text || '¡Feliz cumpleaños! Santa y los elfos te quieren muchísimo.', { who: 'santa', speed: 22 });
   obs.disconnect();
+};
+
+
+/* ================== el gran sueño de los elfos ==================
+   Para cuando los elfos de la casa no se movieron: aparecen dormidos en el taller y la niña los despierta. */
+const SLEEP_BUILTIN = '2026-12-18';
+function sleepId() { const a = S().sleepArm; return a === 'off' ? null : (a || SLEEP_BUILTIN); }
+function sleepActive() { const id = sleepId(); if (!id) return null; const dd = daysBetween(id, today()); return dd >= 0 && dd <= 2 ? id : null; }
+function sleepSeenBy(k) { const id = sleepActive(); return !!(S().sleepSeen || {})[`${k}|${id}`]; }
+function sleepPending() { return !!sleepActive() && !(sleepSeenBy('sophie') && sleepSeenBy('alana')); }
+function sleepFresh() { return !!sleepActive() && !sleepSeenBy('sophie') && !sleepSeenBy('alana'); }
+function sleepDue(kid = S().kid) {
+  if (!sleepActive() || !kid) return false;
+  return kid === 'both' ? sleepPending() : !sleepSeenBy(kid);
+}
+let sleepRun = 0;
+ENTER.sleep = async (opts = {}) => {
+  const run = ++sleepRun; const alive = () => run === sleepRun && current === 'sleep';
+  const kid = S().kid || 'both', id = sleepActive() || today();
+  const T = $('#sleep-text'), bellBtn = $('#sleep-bell'), doneBtn = $('#sleep-done'), skipBtn = $('#sleep-skip'), fill = $('#sleep-fill'), pct = $('#sleep-pct'), bar = fill.parentElement;
+  [bellBtn, doneBtn, skipBtn].forEach((e) => e.classList.add('hidden'));
+  T.textContent = ''; T.style.minHeight = ''; fill.style.width = '0%'; pct.textContent = '0%'; bar.classList.remove('full');
+  $('#sleep-title').textContent = '😴 Shhh… los elfos duermen';
+  // ---- escena ----
+  const cv = $('#sleep-cv'); const W = 192, H = 120; const st = makeStage(cv, W, H);
+  const order = ['stripe', 'scarf', 'green'];
+  const elves = { scarf: new ElfActor('scarf', 38, 114), stripe: new ElfActor('stripe', 96, 114), green: new ElfActor('green', 154, 114) };
+  elves.scarf.tilt = -0.2; elves.stripe.tilt = 0.14; elves.green.tilt = 0.22;
+  Object.values(elves).forEach((e) => (e.asleep = true));
+  let tt = 0, last = performance.now(), light = 0, lightTo = 0, bellT = 9, confetti = [], party = false, snoreT = 1.2;
+  const bulbs = ['#e03a3a', '#ffd23f', '#43b047', '#4a8ad8', '#f06aa0'];
+  const frame = (now) => {
+    if (!alive()) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt; bellT += dt; const g = st.b;
+    light += (lightTo - light) * Math.min(1, dt * 2.5);
+    // pared de troncos y piso
+    for (let y = 0; y < 100; y += 10) { g.fillStyle = (y / 10) % 2 ? '#7a4a2a' : '#8a5432'; g.fillRect(0, y, W, 10); g.fillStyle = '#5e3820'; g.fillRect(0, y + 9, W, 1); }
+    g.fillStyle = '#a0663a'; g.fillRect(0, 100, W, 20); g.fillStyle = '#6a3f22'; g.fillRect(0, 100, W, 1); for (let x = 0; x < W; x += 24) g.fillRect(x, 100, 1, 20);
+    // alfombra
+    g.fillStyle = '#b02a3a'; g.fillRect(14, 106, 164, 12); g.fillStyle = '#ffd23f'; g.fillRect(14, 107, 164, 1); g.fillRect(14, 116, 164, 1);
+    // ventana con luna y nieve
+    g.fillStyle = '#5e3820'; g.fillRect(18, 22, 46, 40); g.fillStyle = '#141a4a'; g.fillRect(21, 25, 40, 34);
+    g.fillStyle = '#fff6c8'; g.fillRect(46, 29, 8, 8); g.fillRect(45, 31, 10, 4); g.fillRect(48, 28, 4, 10); g.fillStyle = '#141a4a'; g.fillRect(50, 29, 4, 5);
+    for (let i = 0; i < 9; i++) { const sx = 22 + (i * 17) % 38, sy = 25 + ((i * 11 + tt * (7 + i % 3)) % 33); g.fillStyle = '#fff'; g.fillRect(Math.round(sx + Math.sin(tt + i) * 1.5), Math.round(sy), 1, 1); }
+    g.fillStyle = '#5e3820'; g.fillRect(40, 25, 2, 34); g.fillRect(21, 41, 40, 2); g.fillStyle = '#fff'; g.fillRect(17, 61, 48, 3);
+    // chimenea con brasas (se enciende al despertar)
+    g.fillStyle = '#8a8496'; g.fillRect(124, 44, 52, 56); g.fillStyle = '#6a6478'; for (let y = 46; y < 100; y += 8) for (let x = 124 + ((y / 8) % 2 ? 0 : 6); x < 176; x += 12) g.fillRect(x, y, 1, 7);
+    g.fillStyle = '#a0663a'; g.fillRect(120, 40, 60, 5); g.fillStyle = '#1a1020'; g.fillRect(134, 66, 32, 34);
+    g.fillStyle = '#5e3820'; g.fillRect(138, 94, 24, 4);
+    const fh = Math.round(3 + light * 14 + Math.sin(tt * 9) * (1 + light * 2));
+    g.fillStyle = '#e0551a'; g.fillRect(142, 94 - fh, 16, fh); g.fillStyle = '#ffb02a'; g.fillRect(145, 94 - Math.round(fh * 0.7), 10, Math.round(fh * 0.7)); g.fillStyle = '#ffe27a'; g.fillRect(148, 94 - Math.round(fh * 0.4), 4, Math.round(fh * 0.4));
+    // medias en la repisa
+    [[128, '#e03a3a'], [146, '#43b047'], [164, '#4a8ad8']].forEach(([x, c]) => { g.fillStyle = '#fff'; g.fillRect(x, 45, 6, 2); g.fillStyle = c; g.fillRect(x + 1, 47, 4, 7); g.fillRect(x + 1, 52, 7, 3); });
+    // guirnalda de luces
+    const sag = (x) => 6 + Math.round(Math.sin(x / W * Math.PI) * 6);
+    g.fillStyle = '#2f6a36'; for (let x = 0; x < W; x++) g.fillRect(x, sag(x), 1, 2);
+    for (let i = 0; i < 13; i++) { const x = 6 + i * 15, on = light > 0.25 && (light > 0.9 ? Math.floor(tt * 3 + i) % 3 !== 0 : i % 3 < Math.round(light * 3)); g.fillStyle = on ? bulbs[i % 5] : '#4a3a4a'; g.fillRect(x, sag(x) + 2, 3, 3); if (on) { g.fillStyle = 'rgba(255,240,180,.25)'; g.fillRect(x - 1, sag(x) + 1, 5, 5); } }
+    // campana mágica
+    const sw = bellT < 1.2 ? Math.sin(bellT * 22) * (1.2 - bellT) * 5 : 0, bx = Math.round(96 + sw);
+    g.fillStyle = '#c99a1c'; g.fillRect(96, 12, 1, 6); g.fillStyle = '#ffd23f'; g.fillRect(bx - 3, 18, 7, 2); g.fillRect(bx - 4, 20, 9, 5); g.fillRect(bx - 6, 25, 13, 2); g.fillStyle = '#fff3a8'; g.fillRect(bx - 3, 20, 2, 4); g.fillStyle = '#c99a1c'; g.fillRect(Math.round(bx - sw * 0.6), 27, 2, 2);
+    if (bellT < 0.9) { g.fillStyle = '#fff6b0'; for (let i = 0; i < 6; i++) { const a = i * 1.05 + tt, r = 10 + bellT * 14; g.fillRect(Math.round(96 + Math.cos(a) * r), Math.round(22 + Math.sin(a) * r * 0.7), 1, 1); } }
+    // elfos
+    order.forEach((k) => { elves[k].update(dt); elves[k].draw(g); });
+    // la noche: se aclara con cada elfo que despierta
+    const dark = 0.62 * (1 - light);
+    if (dark > 0.01) { g.fillStyle = `rgba(12,10,48,${dark})`; g.fillRect(0, 0, W, H); g.fillStyle = `rgba(190,205,255,${dark * 0.16})`; g.beginPath(); g.moveTo(22, 60); g.lineTo(62, 60); g.lineTo(104, H); g.lineTo(30, H); g.fill(); }
+    // Z z z
+    g.textAlign = 'center';
+    order.forEach((k, i) => {
+      const e = elves[k]; if (!e.asleep) return;
+      for (let j = 0; j < 3; j++) { const ph = ((tt * 0.45 + j * 0.33 + i * 0.2) % 1); const zx = e.x + 10 + ph * 12 + Math.sin(ph * 6 + i) * 2, zy = e.y - 50 - ph * 22; g.font = `${5 + Math.round(ph * 4)}px "Press Start 2P", monospace`; g.fillStyle = `rgba(200,225,255,${1 - ph})`; g.fillText(j % 2 ? 'z' : 'Z', Math.round(zx), Math.round(zy)); }
+    });
+    // confeti
+    if (party && Math.random() < 0.8) for (let i = 0; i < 2; i++) confetti.push({ x: Math.random() * W, y: -2, vx: (Math.random() - 0.5) * 12, vy: 18 + Math.random() * 20, c: bulbs[Math.floor(Math.random() * 5)], life: 6 });
+    confetti = confetti.filter((c) => (c.life -= dt) > 0 && c.y < H); confetti.forEach((c) => { c.x += c.vx * dt; c.y += c.vy * dt; g.fillStyle = c.c; g.fillRect(Math.round(c.x), Math.round(c.y), 2, 1); });
+    // ronquidos suaves mientras nadie habla
+    snoreT -= dt; if (snoreT <= 0) { snoreT = 2.6; if (order.some((k) => elves[k].asleep) && !A.isSpeaking()) A.sfx.whoosh(); }
+    st.c.imageSmoothingEnabled = false; st.c.drawImage(st.buf, 0, 0, cv.width, cv.height);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  leaveHooks.sleep = () => { sleepRun++; A.stopSong(0.3); };
+  // ---- guion ----
+  const markSeen = () => update((s) => { s.sleepSeen = s.sleepSeen || {}; (kid === 'both' ? ['sophie', 'alana'] : [kid]).forEach((k) => (s.sleepSeen[`${k}|${id}`] = Date.now())); });
+  const finish = () => { A.sfx.tap(); markSeen(); go('hub', { noBday: true, noSleep: true }); };
+  const say = async ([who, text]) => {
+    if (!alive()) return;
+    const isCoro = who === 'coro', actor = elves[who];
+    if (isCoro) Object.values(elves).forEach((e) => { e.do('cheer'); e.talking = true; });
+    await sayIn(T, text, { who, actor });
+    if (isCoro) Object.values(elves).forEach((e) => (e.talking = false));
+  };
+  const setEnergy = (v) => { fill.style.width = v + '%'; pct.textContent = v + '%'; bar.classList.toggle('full', v >= 100); };
+  A.playSong('silent', { vol: 0.28 });
+  skipBtn.onclick = finish;
+  await sleep(1000);
+  if (!alive()) return;
+  await say(SLEEP_LINES.santa);
+  if (!alive()) return;
+  bellBtn.classList.remove('hidden'); skipBtn.classList.remove('hidden'); bellBtn.disabled = false;
+  const steps = ['bostezo', 'cansados', 'perdon'];
+  for (let i = 0; i < 3; i++) {
+    bellBtn.textContent = i === 0 ? '🔔 ¡Tocar la campana!' : '🔔 ¡Otra vez! Falta' + (i === 1 ? 'n 2' : ' 1');
+    bellBtn.disabled = false;
+    await new Promise((res) => { bellBtn.onclick = res; });
+    if (!alive()) return;
+    bellBtn.onclick = null; bellBtn.disabled = true;
+    bellT = 0; A.sfx.jingle(); A.sfx.sparkle(); try { navigator.vibrate && navigator.vibrate(40); } catch (x) {}
+    await sleep(450);
+    if (!alive()) return;
+    const e = elves[order[i]]; e.asleep = false; e.do('hop'); e.sparkle(); A.sfx.hop(); skyFx('sparkle');
+    lightTo = (i + 1) * 0.22; setEnergy([33, 66, 100][i]);
+    await sleep(500);
+    await say(SLEEP_LINES[steps[i]]);
+    if (!alive()) return;
+  }
+  // ---- ¡energía recargada! ----
+  markSeen();
+  bellBtn.classList.add('hidden'); skipBtn.classList.add('hidden');
+  $('#sleep-title').textContent = '⚡ ¡Energía recargada!';
+  lightTo = 1; party = true; confettiBurst(); skyFx('fireworks'); A.sfx.fanfare(); A.sfx.jingle();
+  A.playSong('jingle', { vol: 0.4 });
+  Object.values(elves).forEach((e) => e.do('dance'));
+  await sleep(700);
+  doneBtn.classList.remove('hidden'); doneBtn.onclick = finish;
+  await say(SLEEP_LINES.energia);
+  if (!alive()) return;
+  Object.values(elves).forEach((e) => { e.do('flip'); e.heart(); });
 };
 
 /* ================== versión nueva: recargar sola ==================

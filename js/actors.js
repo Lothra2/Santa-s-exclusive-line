@@ -17,6 +17,7 @@ export class ElfActor {
   walk(tx) { this.walkTo = Math.round(tx); this.do('walk'); this.walkTo = Math.round(tx); }
   update(dt) {
     this.t += dt; this.at += dt;
+    if (this.asleep) { this.blinkT = 1; this.nextBlink = 0.6; this.look = 0; this.mouth = 0; this.action = null; this.hearts = []; this.sparkles = this.sparkles.filter((s) => (s.life -= dt) > 0); return; }
     this.nextBlink -= dt;
     if (this.nextBlink <= 0) { this.blinkT = 0.13; this.nextBlink = Math.random() < 0.2 ? 0.25 : rnd(2, 5); }
     this.blinkT = Math.max(0, this.blinkT - dt);
@@ -100,6 +101,7 @@ export class ElfActor {
       if (k > 1.2) this.action = null;
     }
     if (this.talking && !a) { dy -= Math.floor(this.t * 6) % 2; st.look = 0; }
+    if (this.asleep) { const br = Math.sin(this.t * 1.5); st.aL = 10; st.aR = 10; return { st, dx: 0, dy: br > 0.3 ? 1 : 0, rot: this.tilt || 0.12, sx: 1, sy: 1 }; }
     return { st, dx, dy, rot, sx, sy };
   }
   draw(ctx, scale = 1) {
