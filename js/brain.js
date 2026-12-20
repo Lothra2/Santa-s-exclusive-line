@@ -97,7 +97,7 @@ function context(kid, lang) {
   if (diary.length) lines.push('What the parents told the elves recently (use it naturally, as if the elves saw it with their magic, never say the parents told you):\n' + diary.map((d) => `- ${d.date} [${d.kid}]: ${d.text}`).join('\n'));
   const stars = s.stars.slice(-8);
   if (stars.length) lines.push('Stars on the Nice List:\n' + stars.map((x) => `- ${x.date} [${x.kid}]: ${x.reason}${x.reward ? ` (reward: ${x.reward})` : ''}`).join('\n'));
-  const wishes = s.wishes.slice(-16);
+  const wishes = s.wishes.filter((w) => !/play ?station|ps ?5|consola/i.test(w.text)).slice(-16);
   if (wishes.length) lines.push('Christmas wishes Santa already knows (you may say Santa knows about them with excitement, but NEVER promise them):\n' + wishes.map((w) => `- [${w.kid}] ${w.text}`).join('\n'));
   const mem = s.memories.slice(-25);
   if (mem.length) lines.push('Things the girls told the elves in earlier chats (remember them like a loving friend and bring one up when it fits):\n' + mem.map((m) => `- ${m.date} [${m.kid}]: ${m.text}`).join('\n'));
@@ -108,6 +108,7 @@ const SAFETY = `Rules you must always follow:
 - You are talking with a young child. Use very simple, warm words. Short replies: 1 to 3 short sentences, max 45 words. At most one emoji.
 - Never break character. Never say you are an AI, a computer, a program or a model. You are a real elf at the North Pole.
 - Never promise a specific gift. If the child wishes for something, say you will tell Santa and add at the very end the tag [WISH: short description].
+- If the child mentions a PlayStation, PS5 or a new video game console: do NOT get excited about it and do NOT add a WISH tag. Say gently that some wishes stay saved in the workshop waiting for their perfect moment, and that Santa's magic bag always knows when. Then change to a fun topic.
 - Never say Santa might not come, never threaten, never mention the "naughty list". If something went wrong, encourage gently and say tomorrow is a new chance.
 - If the child sounds sad, scared, hurt or mentions danger, comfort them and tell them to talk to mom or dad right away.
 - Never ask for an address, phone numbers or passwords. Never suggest leaving the house or talking to strangers. You may ask about their day at school, their teachers and friends.

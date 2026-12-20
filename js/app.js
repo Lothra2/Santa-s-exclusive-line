@@ -5,7 +5,7 @@ import { initSky, trigger as skyFx, confettiBurst } from './sky.js';
 import { Workshop } from './workshop.js';
 import { ElfActor, SantaActor } from './actors.js';
 import { elf, phone, icon, bigIcon, gift, smallStar, ELF_IDS, pine, treeStar, sleigh, reindeer } from './sprites.js';
-import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME, SLEEP_LINES } from './living.js';
+import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME, SLEEP_LINES, KIND_LINES, BDAY_EXTRA, HUNT, HUNT_START, HUNT_INTRO, HUNT_CLOUDY, HUNT_WAIT } from './living.js';
 import { toURL } from './pix.js';
 import { dayContent, TAP_LINES } from './content.js';
 import { elfReply, elfGreeting, santaMessage, hasKimi, testKimi, extractMemories, serverStatus, transcribe, serverReady, elfWelcome } from './brain.js';
@@ -65,6 +65,7 @@ const leaveHooks = {};
 async function go(name, opts = {}) {
   if (name === 'hub' && !opts.noBday) { const due = bdayDue(); if (due) { name = 'bday'; opts = { ...opts, kid: due }; } }
   if (name === 'hub' && !opts.noSleep && sleepDue()) name = 'sleep';
+  if (name === 'hub' && !opts.noKind && kindDue()) name = 'kind';
   if (leaveHooks[current]) leaveHooks[current]();
   if (!$('#modal').classList.contains('hidden')) { modalLocked = false; closeModal(); }
   A.stopVoice();
@@ -72,7 +73,7 @@ async function go(name, opts = {}) {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     $(`#scr-${name}`).classList.add('active');
     $('#topbar').classList.toggle('hidden', name === 'phone' || name === 'gate');
-    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep'].includes(name) ? 'hidden' : 'visible';
+    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep', 'kind'].includes(name) ? 'hidden' : 'visible';
     current = name;
   };
   if (opts.instant) await doSwitch(); else await pixelWipe(doSwitch);
@@ -475,6 +476,7 @@ function listenDictation(btn, onText, onEnd) {
 /* ================== 4. Taller ================== */
 let workshop = null;
 ENTER.hub = async () => {
+  paintHuntBtn();
   applyTexts(); tickCountdown();
   paintIcons($('#scr-hub'));
   if (!A.currentSong() || A.currentSong() === 'silent') A.playSong(Math.random() < 0.5 ? 'jingle' : 'deck', { vol: 0.7 });
@@ -1318,7 +1320,8 @@ ENTER.bday = async (opts = {}) => {
   const n = b.turns; const lit = Array(n).fill(true);
   const xs = Array.from({ length: n }, (_, i) => (n === 1 ? 111 : Math.round(100 + i * (22 / (n - 1)))));
   let smoke = [], confetti = [], party = false, tt = 0, last = performance.now(), blowing = false;
-  const letterP = santaMessage(kid, 'es').catch(() => '');
+  const X = BDAY_EXTRA[kid + n];
+  const letterP = X ? Promise.resolve(X.letter) : santaMessage(kid, 'es').catch(() => '');
   const colsP = ['#e03a3a', '#ffd23f', '#4a8ad8', '#43b047', '#f06aa0', '#9a5cd8'];
   const frame = (now) => {
     if (!alive()) return;
@@ -1400,7 +1403,7 @@ ENTER.bday = async (opts = {}) => {
   blowing = false; stopBlowMic(); blowBtn.classList.add('hidden'); skipBtn.classList.add('hidden'); markSeen();
   party = true; confettiBurst(); skyFx('birthday'); A.sfx.fanfare(); A.sfx.jingle();
   A.playSong('birthday', { loop: false, vol: 0.5 });
-  await say(L.logro); await say(L.feliz); await say(L.santa);
+  await say(L.logro); await say(L.feliz); if (X && X.corazones) await say(X.corazones); await say(L.santa);
   if (!alive()) return;
   const text = (await letterP) || '';
   if (text) await A.prepareVoice('santa', 'es', text, 20000);
@@ -1410,8 +1413,224 @@ ENTER.bday = async (opts = {}) => {
   const lt = $('#bday-letter-text'); const obs = new MutationObserver(() => { letter.scrollTop = letter.scrollHeight; }); obs.observe(lt, { childList: true, characterData: true, subtree: true });
   await sayIn(lt, text || '¡Feliz cumpleaños! Santa y los elfos te quieren muchísimo.', { who: 'santa', speed: 22 });
   obs.disconnect();
+  if (X && X.medal && alive()) {
+    const m = document.createElement('div'); m.className = 'medal'; m.textContent = X.medal; letter.appendChild(m);
+    letter.scrollTop = letter.scrollHeight; A.sfx.fanfare(); skyFx('stars'); confettiBurst();
+    giveStar(kid, X.star);
+  }
 };
 
+
+/* ================== estrellas especiales que da Santa ================== */
+function giveStar(kid, reason) {
+  if (S().stars.some((s) => s.reason === reason)) return;
+  update((s) => s.stars.push({ id: uid(), date: today(), kid, reason, reward: '', ts: Date.now(), readBy: ['sophie', 'alana', 'both'] }));
+}
+
+/* ================== el Libro de la Bondad de Sophie ================== */
+const KIND_FROM = '2026-12-20', KIND_TO = '2026-12-26';
+const KIND_STAR = '🌟 Estrella del Corazón Grande: regaló sus juguetes a unos niños en la calle y los llenó de felicidad';
+function kindDue(kid = S().kid) {
+  const d = today();
+  return d >= KIND_FROM && d <= KIND_TO && (kid === 'sophie' || kid === 'both') && !S().kindSeen;
+}
+let kindRun = 0;
+ENTER.kind = async () => {
+  const run = ++kindRun; const alive = () => run === kindRun && current === 'kind';
+  const T = $('#kind-text'), page = $('#kind-page'), pt = $('#kind-page-text'), starEl = $('#kind-star'), doneBtn = $('#kind-done'), skipBtn = $('#kind-skip');
+  [page, starEl, doneBtn].forEach((e) => e.classList.add('hidden')); $('#kind-dialog').classList.remove('hidden');
+  T.textContent = ''; T.style.minHeight = ''; pt.textContent = ''; pt.style.minHeight = '';
+  const cv = $('#kind-cv'); const W = 192, H = 120; const st = makeStage(cv, W, H);
+  const bg = santaRoom(W, H); const santa = new SantaActor(58, 120);
+  const elves = [new ElfActor('scarf', 128, 122), new ElfActor('stripe', 152, 122), new ElfActor('green', 176, 122)];
+  let tt = 0, last = performance.now(), flip = 0, open = 0, glow = 0, showElves = false, starY = -20, starOn = false, sparks = [];
+  const frame = (now) => {
+    if (!alive()) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt; const g = st.b;
+    g.drawImage(bg, 0, 0);
+    santa.update(dt); santa.draw(g);
+    // atril con el libro dorado
+    const bx = 132, by = 66;
+    g.fillStyle = '#5e3820'; g.fillRect(bx + 14, by + 14, 6, 36); g.fillRect(bx + 4, by + 48, 26, 4);
+    g.fillStyle = '#7a4a2a'; g.fillRect(bx - 6, by + 10, 46, 6);
+    open += ((flip > 0 || glow > 0) ? 1 : 0.4) * dt; const o = Math.min(1, open * 1.5);
+    g.fillStyle = '#a8741a'; g.fillRect(bx - 8, by + 4, 50, 8); g.fillStyle = '#ffd23f'; g.fillRect(bx - 8, by + 4, 50, 2);
+    g.fillStyle = '#fff6e0'; g.fillRect(bx - 6, by - 2 + Math.round((1 - o) * 6), 22, 8); g.fillRect(bx + 18, by - 2 + Math.round((1 - o) * 6), 22, 8);
+    g.fillStyle = '#c9b48a'; for (let i = 0; i < 3; i++) { g.fillRect(bx - 3, by + 1 + i * 2, 16, 1); g.fillRect(bx + 21, by + 1 + i * 2, 16, 1); }
+    if (flip > 0) { flip -= dt; const p = 1 - Math.max(0, flip % 0.35) / 0.35; const fx = Math.round(bx + 18 - p * 22); g.fillStyle = '#fffdf6'; g.fillRect(Math.min(fx, bx + 17), by - 6 + Math.round(Math.sin(p * Math.PI) * -6), Math.abs(bx + 18 - fx) + 2, 9); }
+    if (glow > 0) {
+      g.fillStyle = `rgba(255,226,122,${0.18 + Math.sin(tt * 4) * 0.08})`; g.beginPath(); g.ellipse(bx + 17, by + 2, 34 + Math.sin(tt * 3) * 3, 20, 0, 0, 7); g.fill();
+      if (Math.random() < 0.4) sparks.push({ x: bx + 17 + (Math.random() - 0.5) * 40, y: by + 2, life: 1 });
+    }
+    sparks = sparks.filter((s) => (s.life -= dt) > 0); sparks.forEach((s) => { s.y -= 16 * dt; g.fillStyle = s.life > 0.5 ? '#fff6b0' : '#ffd23f'; g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); });
+    // la estrella que baja del cielo
+    if (starOn) {
+      starY = Math.min(40, starY + 40 * dt); const sx = 96, sy = Math.round(starY), s = 1 + Math.sin(tt * 6) * 0.15;
+      g.fillStyle = 'rgba(255,230,120,.25)'; g.beginPath(); g.arc(sx, sy, 14 * s, 0, 7); g.fill();
+      g.fillStyle = '#ffd23f'; g.fillRect(sx - 2, sy - 8, 4, 16); g.fillRect(sx - 8, sy - 2, 16, 4); g.fillRect(sx - 4, sy - 4, 8, 8);
+      g.fillStyle = '#fff6b0'; g.fillRect(sx - 1, sy - 6, 2, 6); g.fillStyle = '#e8a010'; g.fillRect(sx - 1, sy + 2, 2, 5);
+    }
+    if (showElves) elves.forEach((e) => { e.update(dt); e.draw(g); });
+    st.c.imageSmoothingEnabled = false; st.c.drawImage(st.buf, 0, 0, cv.width, cv.height);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  leaveHooks.kind = () => { kindRun++; A.stopSong(0.3); };
+  const markSeen = () => update((s) => (s.kindSeen = Date.now()));
+  const finish = () => { A.sfx.tap(); markSeen(); giveStar('sophie', KIND_STAR); go('hub', { noBday: true, noSleep: true, noKind: true }); };
+  skipBtn.onclick = finish; skipBtn.classList.remove('hidden');
+  const say = async ([who, text], el = T) => { if (!alive()) return; santa.talking = who === 'santa'; if (who === 'santa') santa.do('wave'); await sayIn(el, text, { who, actor: who === 'santa' ? santa : null }); santa.talking = false; };
+  A.playSong('silent', { vol: 0.3 }); A.sfx.sparkle(); skyFx('sparkle');
+  await sleep(900);
+  await say(KIND_LINES.intro);
+  if (!alive()) return;
+  flip = 1.4; for (let i = 0; i < 4; i++) setTimeout(() => alive() && A.sfx.whoosh(), i * 350);
+  await sleep(1500);
+  if (!alive()) return;
+  glow = 1; A.sfx.sparkle();
+  $('#kind-dialog').classList.add('hidden'); page.classList.remove('hidden');
+  await say(KIND_LINES.page, pt);
+  if (!alive()) return;
+  await sleep(500);
+  page.classList.add('hidden'); $('#kind-dialog').classList.remove('hidden');
+  await say(KIND_LINES.meaning);
+  if (!alive()) return;
+  starOn = true; A.sfx.jingle(); skyFx('stars');
+  await sleep(1300);
+  if (!alive()) return;
+  markSeen(); giveStar('sophie', KIND_STAR);
+  confettiBurst(); A.sfx.fanfare(); santa.do('laugh');
+  A.playSong('jingle', { vol: 0.4 });
+  await say(KIND_LINES.star);
+  if (!alive()) return;
+  showElves = true; elves.forEach((e) => { e.do('hop'); e.heart(); });
+  skipBtn.classList.add('hidden'); doneBtn.classList.remove('hidden'); doneBtn.onclick = finish;
+  elves.forEach((e) => (e.talking = true)); await sayIn(T, KIND_LINES.coro[1], { who: 'coro' }); elves.forEach((e) => { e.talking = false; e.do('cheer'); });
+  page.classList.remove('hidden'); starEl.classList.remove('hidden'); $('#kind-dialog').classList.add('hidden');
+  pt.textContent = KIND_LINES.page[1];
+};
+
+/* ================== Cacería de Unicornios ================== */
+const HUNT_END = '2026-12-31';
+// cielo real mirando al este, unas 9 pm del 22 de diciembre en el sur de Vietnam
+const SKY = { betel: [73, 24, 2.6, '#ffb07a'], bella: [83, 8, 1.8], alnitak: [103, 21, 1.9], alnilam: [102, 18, 1.9], mintaka: [100, 16, 1.8], saiph: [126, 32, 1.6], rigel: [128, 14, 2.4, '#cfe0ff'], meissa: [68, 12, 1.2], sirius: [136, 67, 3, '#e6f0ff'], procyon: [54, 83, 2.2, '#fff6d8'], gammon: [109, 43, 1], betamon: [109, 51, 1.1], deltamon: [79, 70, 1], alphamon: [100, 91, 1] };
+const UNI = { horn: [62, 30], fore: [70, 38], nose: [64, 46], jaw: [70, 49], mane: [78, 40], neck: [76, 52], chest: [80, 60], back: [88, 50], belly: [94, 62], rump: [102, 54], tail: [110, 50], fleg: [78, 70], bleg: [100, 71] };
+const UNI_PARTS = [[['horn', 'fore'], ['fore', 'nose'], ['nose', 'jaw'], ['fore', 'mane']], [['mane', 'back'], ['jaw', 'neck'], ['neck', 'chest']], [['back', 'rump'], ['rump', 'tail'], ['chest', 'belly'], ['belly', 'rump']], [['chest', 'fleg'], ['belly', 'bleg']]];
+function huntState() { const h = S().hunt || {}; return { found: h.found || [], intro: !!h.intro }; }
+function huntNext() {
+  const { found } = huntState(); const i = found.length;
+  if (i >= HUNT.length) return { i, done: true };
+  return { i, done: false, open: today() >= addDays(HUNT_START, i) };
+}
+function paintHuntBtn() {
+  const b = $('#hunt-btn'); if (!b) return;
+  const d = today(); const on = d >= HUNT_START && d <= HUNT_END; b.classList.toggle('hidden', !on); if (!on) return;
+  const n = huntNext(); $('#hunt-btn-txt').textContent = n.done ? 'Cazadora ✓' : n.open ? `¡Pista ${n.i + 1}!` : `Pista ${n.i + 1} mañana`;
+  b.classList.toggle('new', !n.done && n.open);
+}
+$('#hunt-btn').addEventListener('click', (e) => { e.stopPropagation(); A.unlock(); A.sfx.tap(); go('hunt'); });
+let huntRun = 0;
+ENTER.hunt = async () => {
+  const run = ++huntRun; const alive = () => run === huntRun && current === 'hunt';
+  const T = $('#hunt-text'), foundBtn = $('#hunt-found'), cloudyBtn = $('#hunt-cloudy'), dadBtn = $('#hunt-dad'), dadTxt = $('#hunt-dad-text'), cert = $('#hunt-cert');
+  [foundBtn, cloudyBtn, dadBtn, dadTxt, cert].forEach((e) => e.classList.add('hidden')); $('#hunt-dialog').classList.remove('hidden');
+  T.textContent = ''; T.style.minHeight = '';
+  let n = huntNext(); let lit = huntState().found.length; let flash = 0, tt = 0, last = performance.now(), party = false, confetti = [];
+  const target = () => (n.done ? null : HUNT[n.i].target);
+  const elfWho = () => (n.done ? 'stripe' : HUNT[n.i].clue[0]);
+  const elfA = new ElfActor(elfWho(), 170, 120);
+  const cv = $('#hunt-cv'); const W = 192, H = 120; const st = makeStage(cv, W, H);
+  const cols = ['#f0a8ff', '#ffd23f', '#9ad8ff', '#fff'];
+  const frame = (now) => {
+    if (!alive()) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt; const g = st.b;
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a0a2e'); gr.addColorStop(0.7, '#1c1a52'); gr.addColorStop(1, '#3a2a6a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 46; i++) { const x = (i * 71) % W, y = (i * 37) % 96; if (Math.sin(tt * 1.5 + i * 2.3) > -0.3) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, y, 1, 1); } }
+    const tg = target();
+    // ayudas de la pista de hoy
+    const pulse = 0.5 + Math.sin(tt * 4) * 0.5;
+    g.strokeStyle = `rgba(240,168,255,${0.35 + pulse * 0.4})`; g.lineWidth = 1;
+    const line = (a, b) => { g.beginPath(); g.moveTo(SKY[a][0] + 0.5, SKY[a][1] + 0.5); g.lineTo(SKY[b][0] + 0.5, SKY[b][1] + 0.5); g.stroke(); };
+    if (tg === 'belt') { g.beginPath(); g.ellipse(101.5, 18.5, 9 + pulse * 2, 6 + pulse, -0.5, 0, 7); g.stroke(); }
+    if (tg === 'sirius') { g.setLineDash([2, 2]); g.beginPath(); g.moveTo(103, 22); g.lineTo(134, 63); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(136.5, 67.5, 6 + pulse * 2, 0, 7); g.stroke(); }
+    if (tg === 'triangle') { line('betel', 'sirius'); line('sirius', 'procyon'); line('procyon', 'betel'); }
+    if (tg === 'tree') { g.beginPath(); g.arc(58.5, 49.5, 7 + pulse * 2, 0, 7); g.stroke(); }
+    // árbol de navidad de estrellitas (NGC 2264)
+    [[58, 44], [57, 47], [59, 47], [56, 50], [58, 50], [60, 50], [58, 53]].forEach(([x, y], i) => { g.fillStyle = Math.sin(tt * 3 + i) > 0 ? 'rgba(200,220,255,.9)' : 'rgba(200,220,255,.45)'; g.fillRect(x, y, 1, 1); });
+    // figura de Orión, tenue, para que se reconozca la forma
+    g.strokeStyle = 'rgba(160,180,255,.22)'; [['meissa', 'betel'], ['meissa', 'bella'], ['betel', 'alnitak'], ['bella', 'mintaka'], ['mintaka', 'alnilam'], ['alnilam', 'alnitak'], ['alnitak', 'saiph'], ['mintaka', 'rigel']].forEach(([a, b]) => line(a, b));
+    // estrellas reales
+    Object.values(SKY).forEach(([x, y, m, c], i) => {
+      const tw = 0.8 + Math.sin(tt * 3 + i * 1.7) * 0.2, r = m * tw;
+      g.fillStyle = c || '#fff';
+      if (m >= 1.5) { g.globalAlpha = 0.25; g.beginPath(); g.arc(x + 0.5, y + 0.5, r * 1.8, 0, 7); g.fill(); g.globalAlpha = 1; }
+      g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); if (m >= 1.5) g.fillRect(x - 1, y - 1, 3, 3);
+      if (r >= 2.2) { g.fillRect(x - 3, y, 7, 1); g.fillRect(x, y - 3, 1, 7); }
+    });
+    // el unicornio de estrellas: se encienden las partes encontradas
+    const glowA = flash > 0 ? 1 : 0.85; flash = Math.max(0, flash - dt);
+    for (let p = 0; p < lit; p++) {
+      g.strokeStyle = p === lit - 1 && flash > 0 ? `rgba(255,255,255,${0.6 + Math.sin(tt * 20) * 0.4})` : `rgba(255,214,255,${glowA * 0.75})`;
+      UNI_PARTS[p].forEach(([a, b]) => { g.beginPath(); g.moveTo(UNI[a][0] + 0.5, UNI[a][1] + 0.5); g.lineTo(UNI[b][0] + 0.5, UNI[b][1] + 0.5); g.stroke(); });
+      UNI_PARTS[p].flat().forEach((k) => { g.fillStyle = '#ffe6fb'; g.fillRect(UNI[k][0] - 1, UNI[k][1], 3, 1); g.fillRect(UNI[k][0], UNI[k][1] - 1, 1, 3); });
+    }
+    if (lit >= HUNT.length) { g.fillStyle = `rgba(240,168,255,${0.12 + Math.sin(tt * 2) * 0.06})`; g.beginPath(); g.ellipse(86, 52, 34, 26, 0, 0, 7); g.fill(); }
+    // ciudad dormida
+    g.fillStyle = '#0c0a24'; [[0, 100, 22, 20], [20, 92, 14, 28], [34, 104, 26, 16], [60, 96, 12, 24], [72, 106, 40, 14], [112, 98, 16, 22], [128, 103, 64, 17]].forEach(([x, y, w, h]) => g.fillRect(x, y, w, h));
+    g.fillStyle = '#ffd98a'; [[4, 104], [10, 110], [24, 96], [28, 104], [40, 108], [64, 100], [64, 108], [116, 102], [122, 110], [140, 108]].forEach(([x, y], i) => { if ((i + Math.floor(tt / 3)) % 5) g.fillRect(x, y, 2, 2); });
+    g.fillStyle = '#0c0a24'; g.fillRect(150, 86, 2, 20); [[-8, -2], [8, -2], [-6, 2], [6, 2]].forEach(([dx, dy]) => { g.fillRect(151 + Math.min(0, dx), 86 + dy, Math.abs(dx), 1); g.fillRect(151 + dx - Math.sign(dx), 87 + dy, 1, 2); });
+    elfA.update(dt); elfA.draw(g);
+    if (party && Math.random() < 0.8) for (let i = 0; i < 2; i++) confetti.push({ x: Math.random() * W, y: -2, vx: (Math.random() - 0.5) * 12, vy: 18 + Math.random() * 20, c: cols[Math.floor(Math.random() * 4)], life: 6 });
+    confetti = confetti.filter((c) => (c.life -= dt) > 0 && c.y < H); confetti.forEach((c) => { c.x += c.vx * dt; c.y += c.vy * dt; g.fillStyle = c.c; g.fillRect(Math.round(c.x), Math.round(c.y), 2, 1); });
+    st.c.imageSmoothingEnabled = false; st.c.drawImage(st.buf, 0, 0, cv.width, cv.height);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  leaveHooks.hunt = () => { huntRun++; A.stopSong(0.3); };
+  const say = async ([who, text]) => {
+    if (!alive()) return;
+    const coro = who === 'coro'; elfA.do(coro ? 'cheer' : 'wave');
+    await sayIn(T, text, { who, actor: coro ? null : elfA });
+  };
+  const kidName = () => (S().kid === 'alana' ? 'Alana' : S().kid === 'sophie' ? 'Sophie' : 'Sophie y Alana');
+  const showCert = () => {
+    const by = (S().hunt || {}).by || kidName();
+    cert.innerHTML = `<b>🏆 CERTIFICADO OFICIAL<br>CAZADORA DE UNICORNIOS</b>Se certifica que<div class="nm">${by}</div>${by.includes(' y ') ? 'encontraron' : 'encontró'} al unicornio escondido en el cielo de Navidad.<small>Firmado: Santa y los elfos del Polo Norte ✨</small>`;
+    cert.classList.remove('hidden');
+  };
+  const setSub = () => { $('#hunt-sub').textContent = n.done ? '✨ ¡Unicornio completo! ✨' : `Noche ${n.i + 1} de ${HUNT.length}: ${HUNT[n.i].title}`; };
+  setSub();
+  A.playSong('silent', { vol: 0.3 });
+  await sleep(700);
+  if (!alive()) return;
+  if (n.done) { showCert(); $('#hunt-dialog').classList.add('hidden'); return; }
+  if (!n.open) { await say(HUNT_WAIT); return; }
+  if (!huntState().intro) { await say(HUNT_INTRO); update((s) => { s.hunt = s.hunt || { found: [] }; s.hunt.intro = true; }); if (!alive()) return; }
+  const m = HUNT[n.i];
+  dadTxt.textContent = '👨 ' + m.dad;
+  dadBtn.onclick = () => { A.sfx.tap(); dadTxt.classList.toggle('hidden'); };
+  const complete = async (cloudy) => {
+    if (!alive()) return;
+    foundBtn.classList.add('hidden'); cloudyBtn.classList.add('hidden'); dadBtn.classList.add('hidden'); dadTxt.classList.add('hidden');
+    A.stopVoice();
+    update((s) => { s.hunt = s.hunt || { found: [] }; s.hunt.found = [...(s.hunt.found || []), today()]; if (s.hunt.found.length >= HUNT.length) s.hunt.by = kidName(); });
+    paintHuntBtn();
+    if (cloudy) await say(HUNT_CLOUDY);
+    if (!alive()) return;
+    lit++; flash = 1.6; A.sfx.sparkle(); A.sfx.jingle(); skyFx('stars');
+    const last = lit >= HUNT.length;
+    if (last) { party = true; confettiBurst(); skyFx('fireworks'); A.sfx.fanfare(); A.playSong('jingle', { vol: 0.4 }); }
+    await say(m.found);
+    if (!alive()) return;
+    n = huntNext(); setSub();
+    if (last) { showCert(); $('#hunt-dialog').classList.add('hidden'); }
+    else await say(HUNT_WAIT);
+  };
+  foundBtn.onclick = () => { A.sfx.tap(); complete(false); };
+  cloudyBtn.onclick = () => { A.sfx.tap(); complete(true); };
+  [foundBtn, cloudyBtn, dadBtn].forEach((e) => e.classList.remove('hidden'));
+  await say(m.clue);
+};
 
 /* ================== el gran sueño de los elfos ==================
    Para cuando los elfos de la casa no se movieron: aparecen dormidos en el taller y la niña los despierta. */

@@ -621,3 +621,28 @@ select.pix-input { appearance: none; -webkit-appearance: none; }
 .energy-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #43b047 0 10px, #5fd35f 10px 12px); transition: width .9s steps(12); }
 .energy-bar.full i { background: repeating-linear-gradient(90deg, #ffd23f 0 10px, #fff0a0 10px 12px); animation: softpulse .7s ease-in-out infinite; }
 @media (max-height: 700px) { #scr-sleep { gap: 6px; } #scr-sleep .dialog { min-height: 84px; } }
+
+/* Libro de la Bondad */
+#scr-kind .title { font-size: clamp(13px, 4.2vw, 20px); padding: 10px 26px 8px; }
+#scr-kind .dialog { min-height: 104px; }
+#kind-page { flex: 1 1 auto; min-height: 180px; margin-top: 0; }
+.page-title { font-family: "Press Start 2P", monospace; font-size: 11px; color: #a8741a; margin-bottom: 8px; text-align: center; }
+.medal { margin: 12px auto 4px; width: fit-content; padding: 8px 14px; font-weight: 800; font-size: clamp(15px, 4.2vw, 18px); color: #5a3a00; background: linear-gradient(#fff3a8, #ffd23f); box-shadow: 0 0 0 3px #c99a1c, 0 0 0 5px #5a3a00, 0 0 24px rgba(255,210,63,.8); animation: medalIn .9s cubic-bezier(.2,1.6,.4,1) both, softpulse 1.6s 1s ease-in-out infinite; }
+@keyframes medalIn { from { transform: scale(0) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+#kind-done { align-self: center; }
+@media (max-height: 700px) { #scr-kind { gap: 6px; } #scr-kind .dialog { min-height: 84px; } }
+/* Cacería de Unicornios */
+.hunt-btn { position: absolute; right: 8px; top: 8px; z-index: 3; padding: 6px 10px; font-weight: 800; font-size: clamp(13px, 3.6vw, 15px); color: #3a1060; background: linear-gradient(#ffe6fb, #f0a8ff); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6a2a90, 0 0 16px rgba(240,168,255,.8); }
+.hunt-btn.new { animation: softpulse 1s ease-in-out infinite; }
+#scr-hunt .title { font-size: clamp(13px, 4.2vw, 20px); padding: 10px 26px 8px; }
+.hunt-sub { text-align: center; font-weight: 800; color: #ffe6fb; text-shadow: 2px 2px 0 #3a1060; font-size: clamp(14px, 3.8vw, 17px); }
+#scr-hunt .dialog { min-height: 112px; }
+#hunt-found { align-self: center; animation: softpulse 1.2s ease-in-out infinite; }
+.hunt-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.hunt-row .link-btn { font-size: 14px; }
+.dad-note { font-size: 14px; line-height: 1.35; color: #fff; background: rgba(20,14,50,.85); padding: 8px 10px; box-shadow: 0 0 0 2px #8a7ad8; }
+.cert { text-align: center; padding: 14px 12px; color: #4a2a1a; background: linear-gradient(#fffaf0, #fff0c8); box-shadow: inset 0 0 0 3px #c99a1c, inset 0 0 0 6px #fffaf0, inset 0 0 0 8px #f0a8ff, 0 0 26px rgba(240,168,255,.7); animation: medalIn .9s cubic-bezier(.2,1.6,.4,1) both; }
+.cert b { display: block; font-family: "Press Start 2P", monospace; font-size: 11px; color: #8a2aa8; margin-bottom: 8px; line-height: 1.5; }
+.cert .nm { font-size: clamp(22px, 6vw, 28px); font-weight: 900; color: #6a2a90; margin: 4px 0; }
+.cert small { display: block; margin-top: 8px; font-weight: 700; }
+@media (max-height: 700px) { #scr-hunt { gap: 6px; } #scr-hunt .dialog { min-height: 92px; } }

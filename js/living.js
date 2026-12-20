@@ -89,3 +89,47 @@ export const SLEEP_LINES = {
   perdon: ['green', 'Por eso no pudimos hacer travesuras. ¡Perdón por dejarte esperando!'],
   energia: ['coro', '¡Pero ya recargamos toda la energía! ¡Prepárate, que vuelven las travesuras!'],
 };
+
+// Libro de la Bondad: Santa celebra que Sophie regaló sus juguetes
+export const KIND_LINES = {
+  intro: ['santa', '¡Jo, jo, jo! Sophie, espera, espera. Tengo abierto mi Libro de la Bondad, y hoy se escribió solita una página nueva. ¡Tiene tu nombre!'],
+  page: ['santa', 'Sophie tenía juguetes muy lindos. Y en vez de guardarlos, se los regaló a unos niños en la calle que no tenían. Los niños saltaron de felicidad, y le dieron unos abrazos enormes.'],
+  meaning: ['santa', '¿Sabes qué es lo más navideño que existe? No es la nieve, ni los regalos. Es regalar algo tuyo para que otro sonría. Eso hiciste tú, Sophie. Ese es el verdadero espíritu de la Navidad.'],
+  star: ['santa', 'Por eso te ganaste una estrella muy especial: la Estrella del Corazón Grande. No se la doy a cualquiera. ¡Estoy muy orgulloso de ti!'],
+  coro: ['coro', '¡Bravo, Sophie! ¡Tienes un corazón gigante!'],
+};
+export const KIND_PAGE_TITLE = '📖 Libro de la Bondad';
+
+// Extras del cumpleaños: claves `${kid}${edad}`
+export const BDAY_EXTRA = {
+  alana5: {
+    corazones: ['scarf', 'Alana, vimos tu cartita con corazones verde, azul y rojo. ¡Uno para cada uno de nosotros! No hay nada que perdonar. ¡Te queremos un montón!'],
+    letter: 'Querida Alana: hoy cumples cinco años. ¡Cinco! Mira tu mano: tiene cinco deditos. Ya tienes una mano entera, y eso quiere decir que ya eres una niña grande. Desde el Polo Norte te he estado mirando, y he visto que cada día te portas mejor. ¡Estoy muy orgulloso de ti! Las niñas grandes tienen un superpoder secreto: escuchan a papá y a mamá a la primera. Cada vez que papá o mamá te piden algo y lo haces enseguida, en el Polo Norte suena una campanita. ¡Quiero escuchar muchas campanitas este año! Feliz cumpleaños, mi niña grande. Te quiere mucho, Santa. ¡Jo, jo, jo!',
+    medal: '🏅 Medalla de Niña Grande',
+    star: '🏅 Medalla de Niña Grande: cumplió 5 años, se porta cada día mejor y escucha a papá y mamá a la primera',
+  },
+};
+
+// Cacería de Unicornios: una pista por noche, del 21 al 24 de diciembre
+export const HUNT_START = '2026-12-21';
+export const HUNT_INTRO = ['stripe', '¡Atención, Cazadora de Unicornios! Los unicornios de verdad viven escondidos en el cielo. Con tu telescopio y nuestras pistas, cada noche vamos a encontrar una parte. ¿Lista?'];
+export const HUNT_CLOUDY = ['green', 'No importa. A los unicornios también les gusta esconderse detrás de las nubes. Dibuja en un papel cómo crees que es el unicornio del cielo, y esa parte se enciende igual.'];
+export const HUNT_WAIT = ['stripe', '¡Misión de hoy cumplida! Mañana te tenemos otra pista. ¡A descansar, cazadora!'];
+export const HUNT = [
+  { title: 'El cinturón del cazador', part: 'la cabeza', target: 'belt',
+    clue: ['scarf', 'Primera pista: busca tres estrellas brillantes en fila, muy juntitas. Es el cinturón de Orión, el gran cazador del cielo. Los unicornios siempre se esconden cerca de él. Mira hacia donde sale el sol.'],
+    found: ['coro', '¡Lo encontraste! ¡Se encendió la cabeza del unicornio!'],
+    dad: 'Hacia el este, a media altura, desde las 8 pm. Las tres estrellas del cinturón de Orión se ven casi en vertical.' },
+  { title: 'La lámpara del unicornio', part: 'el cuello', target: 'sirius',
+    clue: ['green', 'Segunda pista: sigue las tres estrellas del cinturón como si fueran una flecha. Llegarás a Sirio, la estrella más brillante de todo el cielo. Es la lámpara que el unicornio deja prendida de noche.'],
+    found: ['coro', '¡Increíble! ¡Ya brilla el cuello del unicornio!'],
+    dad: 'Sirio queda debajo del cinturón, hacia el este sureste. Desde las 8:30 pm ya está alta. Es la estrella más brillante del cielo.' },
+  { title: 'La casa del unicornio', part: 'el cuerpo', target: 'triangle',
+    clue: ['stripe', 'Tercera pista: busca tres estrellas que forman un triángulo gigante. Sirio, la estrella rojiza de Orión, y otra que se llama Procyon. ¡La casa del unicornio está justo ahí! Mira adentro con tu telescopio.'],
+    found: ['coro', '¡Sííí! ¡Se encendió el cuerpo del unicornio!'],
+    dad: 'Triángulo de Invierno: Betelgeuse, la rojiza de Orión, más Sirio y Procyon. Procyon sale más tarde y baja hacia el este: mejor desde las 9 pm. Adentro está la constelación del Unicornio.' },
+  { title: 'El árbol de Navidad del unicornio', part: 'las patas', target: 'tree',
+    clue: ['scarf', 'Última pista, la más secreta: el unicornio tiene su propio árbol de Navidad hecho de estrellas. Se llama el Cúmulo del Árbol de Navidad. Pídele a papá que te ayude a apuntar el telescopio entre la estrella rojiza y Procyon.'],
+    found: ['coro', '¡Lo lograste! ¡El unicornio del cielo está completo! ¡Eres una Cazadora de Unicornios de verdad!'],
+    dad: 'NGC 2264, el Cúmulo del Árbol de Navidad, en la constelación del Unicornio. Queda un poco al norte de la línea entre Betelgeuse y Procyon, más cerca de Betelgeuse. Con luz de ciudad es difícil: si ve estrellitas en esa zona, vale.' },
+];
