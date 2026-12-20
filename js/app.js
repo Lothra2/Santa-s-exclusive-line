@@ -66,6 +66,7 @@ async function go(name, opts = {}) {
   if (name === 'hub' && !opts.noBday) { const due = bdayDue(); if (due) { name = 'bday'; opts = { ...opts, kid: due }; } }
   if (name === 'hub' && !opts.noSleep && sleepDue()) name = 'sleep';
   if (name === 'hub' && !opts.noKind && kindDue()) name = 'kind';
+  if (name === 'hub' && !opts.noMail && mailDue()) name = 'mail';
   if (leaveHooks[current]) leaveHooks[current]();
   if (!$('#modal').classList.contains('hidden')) { modalLocked = false; closeModal(); }
   A.stopVoice();
@@ -73,7 +74,7 @@ async function go(name, opts = {}) {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     $(`#scr-${name}`).classList.add('active');
     $('#topbar').classList.toggle('hidden', name === 'phone' || name === 'gate');
-    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep', 'kind'].includes(name) ? 'hidden' : 'visible';
+    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep', 'kind', 'mail'].includes(name) ? 'hidden' : 'visible';
     current = name;
   };
   if (opts.instant) await doSwitch(); else await pixelWipe(doSwitch);
@@ -1046,6 +1047,9 @@ function renderPanel() {
       <h3>😴 El gran sueño</h3>
       <p class="help">Para la noche en que los elfos de la casa no se movieron. La próxima vez que una de las niñas llame, encuentra a los tres elfos dormidos en el taller. Santa le explica que trabajaron tanto que cayeron en un sueño profundo, y ella los despierta con la campana mágica. Cada una lo ve una sola vez y dura activo hasta 2 días.</p>
       <div class="seg"><button data-sleep="1" class="${sleepPending() ? 'on' : ''}">😴 Activado</button><button data-sleep="0" class="${!sleepPending() ? 'on' : ''}">☀️ Apagado</button></div>
+      <h3>✉️ Correo Mágico del 24</h3>
+      <p class="help">El 24 de diciembre, al entrar, las cartas viajan al Polo Norte y Santa las lee. Aquí lo puedes ver antes para revisarlo: verlo ahora no gasta la sorpresa.</p>
+      <button id="mail-preview" class="pix-btn">✉️ Ver el Correo Mágico</button>
       <label>${p('who')}</label>${whoSeg(parentWho)}
       <h3>📖 ${p('diary')}</h3><p class="help">${p('diaryHelp')}</p>
       <textarea id="pd-text" class="pix-input"></textarea><button id="pd-save" class="pix-btn green">${p('saveDiary')}</button>
@@ -1106,6 +1110,7 @@ function bindPanel() {
   const r = $('#parents-root');
   r.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { parentsTab = b.dataset.tab; renderPanel(); });
   r.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => { parentWho = b.dataset.who; renderPanel(); });
+  const mp = r.querySelector('#mail-preview'); if (mp) mp.onclick = () => { A.unlock(); A.sfx.tap(); go('mail', { replay: true }); };
   r.querySelectorAll('[data-sleep]').forEach((b) => b.onclick = () => { const on = b.dataset.sleep === '1'; update((s) => { s.sleepArm = on ? today() : 'off'; s.sleepSeen = {}; }); toast(on ? '😴 Listo: en la próxima llamada los elfos estarán dormidos' : '☀️ El gran sueño quedó apagado'); renderPanel(); });
   r.querySelectorAll('[data-away]').forEach((b) => b.onclick = () => { update((s) => (s.elvesAway = b.dataset.away === '1')); if (window.paintAwayDot) window.paintAwayDot(); toast(S().elvesAway ? '🏠 Elfos en casa: contesta su contestador mágico' : '🎅 Elfos de vuelta en el Polo Norte'); renderPanel(); });
   r.querySelector('#pp-close').onclick = () => go(homeScreen());
@@ -1420,6 +1425,148 @@ ENTER.bday = async (opts = {}) => {
   }
 };
 
+
+/* ================== el Correo Mágico del 24 ==================
+   Las cartas y el guion van cifrados (cartas/correo.bin): solo se abren con la clave del puente de voces. */
+const MAIL_FROM = '2026-12-24', MAIL_TO = '2026-12-26';
+let mailCache = null;
+async function openMail() {
+  if (mailCache) return mailCache;
+  const tok = (S().voiceServer || {}).token;
+  if (!tok || !(window.crypto && crypto.subtle)) return null;
+  try {
+    const r = await fetch('cartas/correo.bin?v=' + (document.querySelector('meta[name="app-version"]')?.content || '')); if (!r.ok) return null;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(tok), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: buf.slice(0, 16), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(16, 28) }, key, buf.slice(28));
+    return (mailCache = JSON.parse(new TextDecoder().decode(pt)));
+  } catch (e) { return null; }
+}
+function mailDue() { const d = today(); return d >= MAIL_FROM && d <= MAIL_TO && !S().mailSeen && !!(S().voiceServer || {}).token; }
+let mailRun = 0;
+ENTER.mail = async (opts = {}) => {
+  const run = ++mailRun; const alive = () => run === mailRun && current === 'mail';
+  const scr = $('#scr-mail'), view = $('#mail-view'), T = $('#mail-text'), doneBtn = $('#mail-done'), skipBtn = $('#mail-skip');
+  scr.classList.remove('reading'); view.innerHTML = ''; T.textContent = ''; T.style.minHeight = ''; doneBtn.classList.add('hidden'); skipBtn.classList.add('hidden');
+  const back = () => go('hub', { noBday: true, noSleep: true, noKind: true, noMail: true });
+  const finish = () => { A.sfx.tap(); if (today() >= MAIL_FROM) update((s) => (s.mailSeen = Date.now())); back(); };
+  T.textContent = '✨ Abriendo el correo mágico…';
+  const M = await openMail();
+  if (!alive()) return;
+  if (!M && !opts.replay) { back(); return; }
+  if (!M) { T.textContent = 'El correo mágico no se pudo abrir en este aparato. Pídele a papá que abra el link privado aquí.'; skipBtn.classList.remove('hidden'); skipBtn.onclick = () => { A.sfx.tap(); back(); }; return; }
+  T.textContent = '';
+  const L = M.L, order = M.order;
+  // ---- escena ----
+  const cv = $('#mail-cv'); const W = 192, H = 120; const st = makeStage(cv, W, H);
+  const room = santaRoom(W, H); const santa = new SantaActor(96, 120);
+  const elves = { scarf: new ElfActor('scarf', 60, 112), stripe: new ElfActor('stripe', 96, 112), green: new ElfActor('green', 132, 112) };
+  let mode = 'home', tt = 0, last = performance.now(), p = 0, trail = [], aur = 0;
+  const path = (q) => { const a = [26, 98], c = [30, 20], b = [158, 30]; const u = 1 - q; return [u * u * a[0] + 2 * u * q * c[0] + q * q * b[0], u * u * a[1] + 2 * u * q * c[1] + q * q * b[1]]; };
+  const drawFly = (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#070726'); gr.addColorStop(0.6, '#1c1a52'); gr.addColorStop(1, '#2e2a6a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 50; i++) { const x = (i * 71) % W, y = (i * 29) % 100; if (Math.sin(tt * 2 + i) > -0.4) { g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(x, y, 1, 1); } }
+    if (aur > 0) for (let b = 0; b < 3; b++) { g.fillStyle = ['rgba(90,255,170,', 'rgba(120,200,255,', 'rgba(200,120,255,'][b] + (0.16 * aur) + ')'; for (let x = 0; x < W; x += 2) { const y = 8 + b * 7 + Math.sin(x * 0.05 + tt * 1.5 + b) * 5; g.fillRect(x, y, 2, 10); } }
+    // nubes
+    for (let i = 0; i < 4; i++) { const x = ((i * 61 - tt * (8 + i * 3)) % (W + 40) + W + 40) % (W + 40) - 20, y = 40 + i * 14; g.fillStyle = 'rgba(200,200,240,.18)'; g.fillRect(x, y, 26, 4); g.fillRect(x + 4, y - 2, 16, 2); }
+    // casa, abajo a la izquierda
+    g.fillStyle = '#0c0a24'; g.fillRect(0, 104, 64, 16); g.fillRect(10, 94, 22, 10); g.fillRect(36, 98, 16, 6);
+    g.fillStyle = '#5a2a2a'; g.fillRect(8, 92, 26, 3); g.fillStyle = '#ffd98a'; g.fillRect(14, 97, 4, 4); g.fillRect(24, 97, 4, 4); g.fillRect(40, 100, 3, 3);
+    // Polo Norte, arriba a la derecha
+    g.fillStyle = '#eef4ff'; g.beginPath(); g.ellipse(166, 44, 34, 9, 0, 0, 7); g.fill();
+    g.fillStyle = '#8a3a2a'; g.fillRect(150, 28, 22, 12); g.fillStyle = '#e03a3a'; g.fillRect(148, 25, 26, 4); g.fillStyle = '#ffd98a'; g.fillRect(155, 32, 4, 4); g.fillRect(164, 32, 4, 4);
+    for (let y = 18; y < 42; y++) { g.fillStyle = Math.floor(y / 3) % 2 ? '#e03a3a' : '#fff'; g.fillRect(180, y, 2, 1); } g.fillStyle = '#ffd23f'; g.fillRect(179, 16, 4, 3);
+    // trineo con las cartas
+    const [x, y] = path(p); const bob = Math.round(Math.sin(tt * 6));
+    if (p > 0 && p < 1 && Math.random() < 0.7) trail.push({ x: x - 8, y: y + 4, life: 1.2 });
+    trail = trail.filter((s) => (s.life -= 1 / 60) > 0); trail.forEach((s) => { g.fillStyle = s.life > 0.6 ? '#fff6b0' : '#ffd23f'; g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); });
+    g.drawImage(sleigh(), 0, 0, 34, 22, Math.round(x - 12), Math.round(y - 4 + bob), 17, 11);
+    for (let i = 0; i < 2; i++) g.drawImage(reindeer((Math.floor(tt * 5) + i) % 2, i === 1), 0, 0, 24, 18, Math.round(x + 4 + i * 11), Math.round(y - 4 + bob - i * 2), 12, 9);
+  };
+  const frame = (now) => {
+    if (!alive()) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt; const g = st.b;
+    if (mode === 'home') {
+      g.fillStyle = '#3a2a4a'; g.fillRect(0, 0, W, H); g.fillStyle = '#2e2040'; for (let x = 0; x < W; x += 16) g.fillRect(x, 0, 1, 96);
+      g.fillStyle = '#5e3820'; g.fillRect(14, 16, 40, 34); g.fillStyle = '#141a4a'; g.fillRect(17, 19, 34, 28); g.fillStyle = '#fff6c8'; g.fillRect(38, 23, 7, 7); g.fillStyle = '#141a4a'; g.fillRect(41, 23, 4, 4);
+      for (let i = 0; i < 6; i++) { g.fillStyle = '#fff'; g.fillRect(19 + (i * 13) % 30, 19 + ((i * 9 + tt * 8) % 27), 1, 1); }
+      g.fillStyle = '#5e3820'; g.fillRect(33, 19, 2, 28); g.fillRect(17, 32, 34, 2);
+      g.fillStyle = '#8a5432'; g.fillRect(0, 96, W, 24); g.fillStyle = '#6a3f22'; g.fillRect(0, 96, W, 2);
+      g.fillStyle = '#c0182a'; g.fillRect(150, 20, 30, 3); for (let i = 0; i < 5; i++) { g.fillStyle = ['#ffd23f', '#43b047', '#4a8ad8', '#f06aa0', '#ff8a2a'][i]; if (Math.floor(tt * 2 + i) % 2) g.fillRect(152 + i * 6, 24, 2, 2); }
+      Object.values(elves).forEach((e) => { e.update(dt); e.draw(g); });
+    } else if (mode === 'fly' || mode === 'leave') { drawFly(g); }
+    else { g.drawImage(room, 0, 0); santa.update(dt); santa.draw(g); }
+    st.c.imageSmoothingEnabled = false; st.c.drawImage(st.buf, 0, 0, cv.width, cv.height);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  leaveHooks.mail = () => { mailRun++; A.stopSong(0.3); scr.classList.remove('reading'); };
+  skipBtn.classList.remove('hidden'); skipBtn.onclick = finish;
+  const say = async (key) => {
+    if (!alive()) return;
+    const [who, text] = L[key];
+    const actor = who === 'santa' ? santa : elves[who] || null;
+    if (who === 'santa' && mode === 'santa') santa.do(/Jo, jo/.test(text) ? 'laugh' : 'wave');
+    if (who === 'coro') Object.values(elves).forEach((e) => e.do('cheer'));
+    await sayIn(T, text, { who, actor: mode === 'santa' || elves[who] ? actor : null });
+  };
+  const rot = ['-5deg', '4deg', '3deg', '-4deg'];
+  const grid = () => { view.innerHTML = `<div class="mv-grid">${order.map((k, i) => `<div class="mv-card" data-k="${k}" style="--r:${rot[i]};--d:${i * 0.15}s"><img src="${M.letters[k]}" alt=""><div class="envl"></div></div>`).join('')}</div>`; };
+  const big = (k) => { view.innerHTML = `<div class="mv-big"><img src="${M.letters[k]}" alt=""></div>`; return view.firstChild; };
+  const lupa = (k) => new Promise((res) => {
+    const b = big(k); b.insertAdjacentHTML('beforeend', `<div class="ink"><span>${M.reveal[k]}</span></div><div class="lupa">🔍</div><div class="lupa-hint">👆 Pasa la lupa por la carta</div>`);
+    const ink = b.querySelector('.ink'), lp = b.querySelector('.lupa'), hint = b.querySelector('.lupa-hint');
+    let moves = 0, done = false, auto = null, touched = false;
+    const at = (x, y) => { lp.style.left = x + 'px'; lp.style.top = y + 'px'; ink.style.setProperty('--x', x + 'px'); ink.style.setProperty('--y', y + 'px'); if (++moves % 12 === 0) A.sfx.blip(1.5); if (moves > 70) reveal(); };
+    const reveal = () => { if (done) return; done = true; clearInterval(auto); ink.classList.add('full'); lp.style.opacity = 0; hint.remove(); A.sfx.sparkle(); A.sfx.jingle(); skyFx('sparkle'); setTimeout(res, 900); };
+    b.addEventListener('pointermove', (e) => { touched = true; const r = b.getBoundingClientRect(); at(e.clientX - r.left, e.clientY - r.top); });
+    b.addEventListener('pointerdown', (e) => { touched = true; const r = b.getBoundingClientRect(); at(e.clientX - r.left, e.clientY - r.top); });
+    setTimeout(() => { if (done || touched || !alive()) return; let t0 = 0; auto = setInterval(() => { if (!alive()) return clearInterval(auto); t0 += 0.05; const r = b.getBoundingClientRect(); at(r.width * (0.5 + Math.sin(t0 * 2.2) * 0.32), r.height * (0.5 + Math.sin(t0 * 1.3) * 0.3)); }, 40); }, 7000);
+    setTimeout(reveal, 20000);
+  });
+  // ---- guion ----
+  A.playSong('silent', { vol: 0.3 });
+  grid(); A.sfx.unwrap();
+  await sleep(900); await say('hoy'); if (!alive()) return;
+  $$('#mail-view .mv-card').forEach((c, i) => setTimeout(() => { if (!alive()) return; c.classList.add('env'); A.sfx.pop(); }, i * 350));
+  await sleep(400); await say('sobres'); if (!alive()) return;
+  elves.green.do('hop'); await say('vuelo'); if (!alive()) return;
+  // vuelo
+  mode = 'fly'; A.sfx.jingle(); A.sfx.whoosh(); A.playSong('jingle', { vol: 0.35 });
+  view.innerHTML = '<div class="mv-track"><b>📮 CORREO POLAR</b><div>En tránsito · 4 cartas</div><div class="km" id="mv-km">9.400 km</div><div class="bar"><i id="mv-bar"></i></div></div>';
+  const dur = 9000, t0 = performance.now();
+  await new Promise((res) => { const step = () => { if (!alive()) return res(); p = Math.min(1, (performance.now() - t0) / dur); const km = Math.round((1 - p) * 9400); const kmEl = $('#mv-km'); if (kmEl) kmEl.textContent = km.toLocaleString('es') + ' km'; const bar = $('#mv-bar'); if (bar) bar.style.width = (p * 100) + '%'; if (p < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  if (!alive()) return;
+  aur = 1; skyFx('aurora'); A.sfx.sparkle(); $('#mv-km').textContent = '¡Llegaron! ✨';
+  await sleep(1800); if (!alive()) return;
+  // oficina de Santa: sello RECIBIDA
+  mode = 'santa'; A.playSong('silent', { vol: 0.3 }); grid();
+  $$('#mail-view .mv-card').forEach((c) => c.classList.add('env'));
+  await sleep(900);
+  for (const c of $$('#mail-view .mv-card')) { if (!alive()) return; c.insertAdjacentHTML('beforeend', '<div class="stamp">RECIBIDA ✓</div>'); A.sfx.pop(); A.sfx.hop(); try { navigator.vibrate && navigator.vibrate(30); } catch (x) {} await sleep(550); }
+  await say('llegaron'); if (!alive()) return;
+  // Santa lee cada carta
+  scr.classList.add('reading');
+  for (const k of order) { if (!alive()) return; big(k); A.sfx.unwrap(); await sleep(700); await say(k); await sleep(300); }
+  if (!alive()) return;
+  view.innerHTML = '<div class="mv-bag">🎅🎁✨</div>';
+  await say('bolsa'); if (!alive()) return;
+  // Lupa del Corazón
+  big(order[0]); await say('lupa'); if (!alive()) return;
+  await lupa('lista'); if (!alive()) return; await say('revSophie'); if (!alive()) return;
+  await lupa('unicornio'); if (!alive()) return; await say('revAlana'); if (!alive()) return;
+  view.innerHTML = `<div class="mv-wishes">💛<div>${M.reveal.lista}</div><div>${M.reveal.unicornio}</div>💛</div>`;
+  await say('cierre'); if (!alive()) return;
+  // despedida
+  if (today() >= MAIL_FROM) update((s) => (s.mailSeen = Date.now()));
+  scr.classList.remove('reading'); mode = 'leave'; p = 1; aur = 1; view.innerHTML = '';
+  A.playSong('jingle', { vol: 0.4 }); skyFx('fireworks'); confettiBurst(); A.sfx.hoho && A.sfx.hoho();
+  const t1 = performance.now(); const fly = () => { if (!alive()) return; p = Math.max(0, 1 - (performance.now() - t1) / 10000); if (p > 0) requestAnimationFrame(fly); }; requestAnimationFrame(fly);
+  await say('adios'); if (!alive()) return;
+  skipBtn.classList.add('hidden'); doneBtn.classList.remove('hidden'); doneBtn.onclick = finish;
+  A.sfx.fanfare(); await say('coro');
+};
 
 /* ================== estrellas especiales que da Santa ================== */
 function giveStar(kid, reason) {

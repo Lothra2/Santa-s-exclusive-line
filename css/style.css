@@ -646,3 +646,43 @@ select.pix-input { appearance: none; -webkit-appearance: none; }
 .cert .nm { font-size: clamp(22px, 6vw, 28px); font-weight: 900; color: #6a2a90; margin: 4px 0; }
 .cert small { display: block; margin-top: 8px; font-weight: 700; }
 @media (max-height: 700px) { #scr-hunt { gap: 6px; } #scr-hunt .dialog { min-height: 92px; } }
+
+/* Correo Mágico del 24 */
+#scr-mail .title { font-size: clamp(13px, 4.2vw, 20px); padding: 10px 26px 8px; }
+#scr-mail .dialog { min-height: 96px; }
+#scr-mail.reading .stage { width: auto; max-width: 100%; height: 20vh; align-self: center; }
+.mail-view { position: relative; flex: 1 1 auto; min-height: 150px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: repeating-linear-gradient(90deg, #6a4026 0 34px, #7a4a2a 34px 36px); box-shadow: inset 0 0 0 3px #3a2010, inset 0 0 40px rgba(0,0,0,.45); clip-path: var(--corner); }
+.mail-view:empty { display: none; }
+.mv-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; width: 100%; height: 100%; padding: 10px; box-sizing: border-box; }
+.mv-card { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; }
+.mv-card img { max-width: 100%; max-height: 100%; object-fit: contain; transform: rotate(var(--r, 0deg)); filter: drop-shadow(2px 4px 0 rgba(0,0,0,.4)); transition: transform .7s, opacity .5s; animation: cardIn .6s both; animation-delay: var(--d, 0s); }
+@keyframes cardIn { from { transform: translateY(40px) rotate(var(--r, 0deg)) scale(.6); opacity: 0; } }
+.envl { position: absolute; width: 74%; aspect-ratio: 1.5; background: #fff6e0; box-shadow: 0 0 0 2px #c9a46a, 3px 4px 0 rgba(0,0,0,.35); opacity: 0; transform: scale(.4); transition: opacity .4s .3s, transform .5s .3s cubic-bezier(.2,1.6,.4,1); }
+.envl::before { content: ''; position: absolute; inset: 0 0 45% 0; background: #ecdcb8; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.envl::after { content: ''; position: absolute; left: 50%; top: 55%; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff6a5a, #b01a24 60%, #7a0a14); box-shadow: 0 0 0 2px #7a0a14; }
+.mv-card.env img { opacity: 0; transform: scale(.3) rotate(20deg); }
+.mv-card.env .envl { opacity: 1; transform: scale(1); }
+.stamp { position: absolute; left: 50%; top: 50%; padding: 5px 7px; font-family: "Press Start 2P", monospace; font-size: clamp(8px, 2.4vw, 11px); color: #d0202c; border: 3px solid #d0202c; background: rgba(255,246,224,.85); transform: translate(-50%, -50%) rotate(-14deg); animation: stampIn .35s cubic-bezier(.3,1.8,.5,1) both; white-space: nowrap; }
+@keyframes stampIn { from { transform: translate(-50%, -50%) rotate(-14deg) scale(3); opacity: 0; } }
+.mv-big { position: relative; height: 100%; width: 100%; display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; touch-action: none; }
+.mv-big img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(3px 5px 0 rgba(0,0,0,.4)); animation: bigIn .6s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes bigIn { from { transform: scale(.4) rotate(-8deg); opacity: 0; } }
+.ink { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 14%; pointer-events: none;
+  font-weight: 900; font-size: clamp(22px, 6.4vw, 32px); line-height: 1.2; color: #ffd23f; text-shadow: 0 0 6px #fff3a8, 0 0 18px #ffb000, 2px 2px 0 #7a4a00;
+  -webkit-mask-image: radial-gradient(circle 60px at var(--x, -200px) var(--y, -200px), #000 55%, transparent 100%); mask-image: radial-gradient(circle 60px at var(--x, -200px) var(--y, -200px), #000 55%, transparent 100%); }
+.ink.full { -webkit-mask-image: none; mask-image: none; animation: inkGlow 1.4s ease-in-out infinite; }
+@keyframes inkGlow { 50% { filter: brightness(1.25); transform: scale(1.03); } }
+.lupa { position: absolute; left: 0; top: 0; font-size: 46px; pointer-events: none; transform: translate(-30%, -30%); filter: drop-shadow(0 0 8px #fff3a8); transition: opacity .3s; }
+.lupa-hint { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-weight: 800; color: #fff; text-shadow: 2px 2px 0 #000; font-size: 14px; animation: softpulse 1.2s infinite; }
+.mv-track, .mv-bag, .mv-wishes { text-align: center; color: #fff6e0; text-shadow: 2px 2px 0 #1a0a00; padding: 10px; }
+.mv-track b { display: block; font-family: "Press Start 2P", monospace; font-size: 12px; color: #ffd23f; margin-bottom: 8px; }
+.mv-track .km { font-family: "Press Start 2P", monospace; font-size: clamp(16px, 5vw, 22px); margin: 10px 0; }
+.mv-track .bar { width: 220px; max-width: 80vw; height: 12px; margin: 0 auto; background: #1a1030; box-shadow: 0 0 0 2px #fff6e0; }
+.mv-track .bar i { display: block; height: 100%; width: 0; background: #43b047; }
+.mv-bag { font-size: 64px; animation: bob 1.4s ease-in-out infinite; }
+.mv-wishes div { font-weight: 900; font-size: clamp(18px, 5vw, 24px); color: #ffd23f; text-shadow: 0 0 10px #ffb000, 2px 2px 0 #7a4a00; margin: 10px 0; }
+#mail-done { align-self: center; }
+@media (max-height: 700px) { #scr-mail { gap: 6px; } #scr-mail .dialog { min-height: 80px; } }
+.ink span { background: rgba(40,18,0,.72); padding: 10px 12px; box-shadow: 0 0 0 2px #ffd23f, 0 0 20px rgba(255,180,0,.6); }
+@media (max-height: 700px) { #scr-mail.reading .stage { height: 15vh; } }
