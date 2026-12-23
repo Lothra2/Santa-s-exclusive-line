@@ -45,8 +45,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
-<meta name="app-version" content="202612202317">
-<link rel="stylesheet" href="css/style.css?v=202612202317">
+<meta name="app-version" content="202612230841">
+<link rel="stylesheet" href="css/style.css?v=202612230841">
 </head>
 <body>
 <canvas id="sky"></canvas>
@@ -167,6 +167,14 @@
 
   <!-- 7. Santa -->
   <!-- Fiesta de cumpleaños -->
+  <section id="scr-bye" class="screen">
+    <h1 class="title" id="bye-title">👋 La despedida de los elfos</h1>
+    <canvas id="bye-cv" class="stage"></canvas>
+    <div id="bye-view" class="mail-view"></div>
+    <div class="dialog" id="bye-dialog"><div id="bye-text" class="dialog-text"></div></div>
+    <button id="bye-done" class="pix-btn big green hidden">🎄 ¡Hasta pronto, elfos!</button>
+    <button id="bye-skip" class="link-btn hidden">Saltar ›</button>
+  </section>
   <section id="scr-mail" class="screen">
     <h1 class="title" id="mail-title">✉️ El Correo Mágico</h1>
     <canvas id="mail-cv" class="stage"></canvas>
@@ -238,6 +246,6 @@
 <div id="toast" class="toast hidden"></div>
 <canvas id="fx"></canvas>
 
-<script type="module" src="js/app.js?v=202612202317"></script>
+<script type="module" src="js/app.js?v=202612230841"></script>
 </body>
 </html>

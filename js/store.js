@@ -35,6 +35,7 @@ function fresh() {
     memories: [], // {id, date, kid, text} recuerdos que salen de las conversaciones
     memCursor: { sophie: 0, alana: 0, both: 0 },
     voiceServer: { url: '', token: '' }, // puente de voces Fish Audio (Cloudflare Worker)
+    byeSeen: {}, // despedida de los elfos: quién ya la vio
     mailSeen: 0, // el Correo Mágico del 24
     kindSeen: 0, hunt: { found: [], intro: false }, // libro de la bondad y cacería de unicornios
     sleepArm: '', sleepSeen: {}, // el gran sueño de los elfos: día activado por los papás y quién ya lo vio

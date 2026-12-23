@@ -5,7 +5,7 @@ import { initSky, trigger as skyFx, confettiBurst } from './sky.js';
 import { Workshop } from './workshop.js';
 import { ElfActor, SantaActor } from './actors.js';
 import { elf, phone, icon, bigIcon, gift, smallStar, ELF_IDS, pine, treeStar, sleigh, reindeer } from './sprites.js';
-import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME, SLEEP_LINES, KIND_LINES, BDAY_EXTRA, HUNT, HUNT_START, HUNT_INTRO, HUNT_CLOUDY, HUNT_WAIT } from './living.js';
+import { bdayLines, newsOfDay, daysBetween, chunkSentences, KID_NAME, SLEEP_LINES, BYE_LINES, BYE_ALBUM, BYE_PROMISES, KIND_LINES, BDAY_EXTRA, HUNT, HUNT_START, HUNT_INTRO, HUNT_CLOUDY, HUNT_WAIT } from './living.js';
 import { toURL } from './pix.js';
 import { dayContent, TAP_LINES } from './content.js';
 import { elfReply, elfGreeting, santaMessage, hasKimi, testKimi, extractMemories, serverStatus, transcribe, serverReady, elfWelcome } from './brain.js';
@@ -66,6 +66,7 @@ async function go(name, opts = {}) {
   if (name === 'hub' && !opts.noBday) { const due = bdayDue(); if (due) { name = 'bday'; opts = { ...opts, kid: due }; } }
   if (name === 'hub' && !opts.noSleep && sleepDue()) name = 'sleep';
   if (name === 'hub' && !opts.noKind && kindDue()) name = 'kind';
+  if (name === 'hub' && !opts.noBye && byeDue()) name = 'bye';
   if (name === 'hub' && !opts.noMail && mailDue()) name = 'mail';
   if (leaveHooks[current]) leaveHooks[current]();
   if (!$('#modal').classList.contains('hidden')) { modalLocked = false; closeModal(); }
@@ -74,7 +75,7 @@ async function go(name, opts = {}) {
     $$('.screen').forEach((s) => s.classList.remove('active'));
     $(`#scr-${name}`).classList.add('active');
     $('#topbar').classList.toggle('hidden', name === 'phone' || name === 'gate');
-    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep', 'kind', 'mail'].includes(name) ? 'hidden' : 'visible';
+    $('#btn-back').style.visibility = ['hub', 'who', 'naming', 'bday', 'sleep', 'kind', 'mail', 'bye'].includes(name) ? 'hidden' : 'visible';
     current = name;
   };
   if (opts.instant) await doSwitch(); else await pixelWipe(doSwitch);
@@ -1047,6 +1048,9 @@ function renderPanel() {
       <h3>😴 El gran sueño</h3>
       <p class="help">Para la noche en que los elfos de la casa no se movieron. La próxima vez que una de las niñas llame, encuentra a los tres elfos dormidos en el taller. Santa le explica que trabajaron tanto que cayeron en un sueño profundo, y ella los despierta con la campana mágica. Cada una lo ve una sola vez y dura activo hasta 2 días.</p>
       <div class="seg"><button data-sleep="1" class="${sleepPending() ? 'on' : ''}">😴 Activado</button><button data-sleep="0" class="${!sleepPending() ? 'on' : ''}">☀️ Apagado</button></div>
+      <h3>👋 Despedida de los elfos</h3>
+      <p class="help">El 23 y el 24 de diciembre, al entrar, los elfos se despiden: álbum de recuerdos, tres promesas y el Corazón de los Elfos. Verla desde aquí no gasta la sorpresa.</p>
+      <button id="bye-preview" class="pix-btn">👋 Ver la despedida</button>
       <h3>✉️ Correo Mágico del 24</h3>
       <p class="help">El 24 de diciembre, al entrar, las cartas viajan al Polo Norte y Santa las lee. Aquí lo puedes ver antes para revisarlo: verlo ahora no gasta la sorpresa.</p>
       <button id="mail-preview" class="pix-btn">✉️ Ver el Correo Mágico</button>
@@ -1110,6 +1114,7 @@ function bindPanel() {
   const r = $('#parents-root');
   r.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { parentsTab = b.dataset.tab; renderPanel(); });
   r.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => { parentWho = b.dataset.who; renderPanel(); });
+  const bp = r.querySelector('#bye-preview'); if (bp) bp.onclick = () => { A.unlock(); A.sfx.tap(); go('bye', { replay: true }); };
   const mp = r.querySelector('#mail-preview'); if (mp) mp.onclick = () => { A.unlock(); A.sfx.tap(); go('mail', { replay: true }); };
   r.querySelectorAll('[data-sleep]').forEach((b) => b.onclick = () => { const on = b.dataset.sleep === '1'; update((s) => { s.sleepArm = on ? today() : 'off'; s.sleepSeen = {}; }); toast(on ? '😴 Listo: en la próxima llamada los elfos estarán dormidos' : '☀️ El gran sueño quedó apagado'); renderPanel(); });
   r.querySelectorAll('[data-away]').forEach((b) => b.onclick = () => { update((s) => (s.elvesAway = b.dataset.away === '1')); if (window.paintAwayDot) window.paintAwayDot(); toast(S().elvesAway ? '🏠 Elfos en casa: contesta su contestador mágico' : '🎅 Elfos de vuelta en el Polo Norte'); renderPanel(); });
@@ -1425,6 +1430,112 @@ ENTER.bday = async (opts = {}) => {
   }
 };
 
+
+/* ================== la despedida de los elfos ================== */
+const BYE_FROM = '2026-12-23', BYE_TO = '2026-12-24';
+const BYE_STAR = '💚 Corazón de los Elfos: prometieron portarse bien, compartir muchísimo y escuchar a papá y mamá';
+function byeDue(kid = S().kid) {
+  const d = today(); if (d < BYE_FROM || d > BYE_TO || !kid) return false;
+  const seen = S().byeSeen || {};
+  return kid === 'both' ? !(seen.sophie && seen.alana) : !seen[kid];
+}
+let byeRun = 0;
+ENTER.bye = async (opts = {}) => {
+  const run = ++byeRun; const alive = () => run === byeRun && current === 'bye';
+  const kid = S().kid || 'both';
+  const view = $('#bye-view'), T = $('#bye-text'), doneBtn = $('#bye-done'), skipBtn = $('#bye-skip');
+  view.innerHTML = ''; T.textContent = ''; T.style.minHeight = ''; doneBtn.classList.add('hidden');
+  const markSeen = () => { if (opts.replay) return; update((s) => { s.byeSeen = s.byeSeen || {}; (kid === 'both' ? ['sophie', 'alana'] : [kid]).forEach((k) => (s.byeSeen[k] = Date.now())); }); giveStar('both', BYE_STAR); };
+  const finish = () => { A.sfx.tap(); markSeen(); go('hub', { noBday: true, noSleep: true, noKind: true, noBye: true }); };
+  skipBtn.classList.remove('hidden'); skipBtn.onclick = finish;
+  // ---- escena: la casa de noche ----
+  const cv = $('#bye-cv'); const W = 192, H = 120; const st = makeStage(cv, W, H);
+  const elves = { scarf: new ElfActor('scarf', 60, 112), stripe: new ElfActor('stripe', 96, 112), green: new ElfActor('green', 132, 112) };
+  let tt = 0, last = performance.now(), flying = false, glow = 0, sparks = [];
+  const frame = (now) => {
+    if (!alive()) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt; const g = st.b;
+    g.fillStyle = '#3a2a4a'; g.fillRect(0, 0, W, H); g.fillStyle = '#2e2040'; for (let x = 0; x < W; x += 16) g.fillRect(x, 0, 1, 96);
+    g.fillStyle = '#5e3820'; g.fillRect(14, 16, 40, 34); g.fillStyle = '#141a4a'; g.fillRect(17, 19, 34, 28); g.fillStyle = '#fff6c8'; g.fillRect(38, 23, 7, 7); g.fillStyle = '#141a4a'; g.fillRect(41, 23, 4, 4);
+    for (let i = 0; i < 6; i++) { g.fillStyle = '#fff'; g.fillRect(19 + (i * 13) % 30, 19 + ((i * 9 + tt * 8) % 27), 1, 1); }
+    g.fillStyle = '#5e3820'; g.fillRect(33, 19, 2, 28); g.fillRect(17, 32, 34, 2);
+    // arbolito con luces
+    g.fillStyle = '#1f6a34'; for (let i = 0; i < 4; i++) g.fillRect(166 - i * 4, 52 + i * 10, 8 + i * 8, 10); g.fillStyle = '#5e3820'; g.fillRect(168, 92, 4, 6);
+    for (let i = 0; i < 9; i++) { g.fillStyle = ['#ffd23f', '#e03a3a', '#4a8ad8', '#f06aa0'][i % 4]; if (Math.floor(tt * 3 + i) % 3) g.fillRect(158 + (i * 7) % 24, 58 + (i * 11) % 34, 2, 2); }
+    g.fillStyle = '#ffd23f'; g.fillRect(168, 46, 4, 4);
+    g.fillStyle = '#8a5432'; g.fillRect(0, 96, W, 24); g.fillStyle = '#6a3f22'; g.fillRect(0, 96, W, 2);
+    if (glow > 0) { g.fillStyle = `rgba(255,226,122,${0.12 + Math.sin(tt * 4) * 0.05})`; g.fillRect(0, 0, W, H); }
+    Object.values(elves).forEach((e, i) => {
+      if (flying) { e.y -= (34 + i * 9) * dt; e.x += Math.sin(tt * 3 + i) * 10 * dt; if (Math.random() < 0.5) sparks.push({ x: e.x + (Math.random() - 0.5) * 14, y: e.y - 10, life: 1 }); }
+      e.update(dt); if (e.y > -60) e.draw(g);
+    });
+    sparks = sparks.filter((s) => (s.life -= dt) > 0); sparks.forEach((s) => { s.y += 6 * dt; g.fillStyle = s.life > 0.5 ? '#fff6b0' : '#ffd23f'; g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); });
+    st.c.imageSmoothingEnabled = false; st.c.drawImage(st.buf, 0, 0, cv.width, cv.height);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  leaveHooks.bye = () => { byeRun++; A.stopSong(0.3); };
+  const say = async ([who, text]) => {
+    if (!alive()) return;
+    const actor = elves[who] || null;
+    if (actor) actor.do('hop');
+    if (who === 'coro') Object.values(elves).forEach((e) => { e.talking = true; });
+    await sayIn(T, text, { who, actor });
+    if (who === 'coro') Object.values(elves).forEach((e) => { e.talking = false; });
+  };
+  // ---- guion ----
+  A.playSong('silent', { vol: 0.3 }); A.sfx.sparkle();
+  await sleep(800);
+  Object.values(elves).forEach((e) => e.do('wave'));
+  await say(BYE_LINES.intro); if (!alive()) return;
+  await say(BYE_LINES.album); if (!alive()) return;
+  // álbum de recuerdos
+  view.innerHTML = '<div class="bye-album"></div>'; const alb = view.firstChild;
+  const rots = ['-5deg', '3deg', '-2deg', '4deg', '-4deg', '2deg'];
+  const names = ['scarf', 'stripe', 'green'].map((id) => elfName(id)).join(' · ');
+  A.playSong('jingle', { vol: 0.25 });
+  for (let i = 0; i < BYE_ALBUM.length; i++) {
+    if (!alive()) return;
+    const a = BYE_ALBUM[i];
+    alb.querySelectorAll('.pola').forEach((p) => p.classList.remove('now'));
+    alb.insertAdjacentHTML('beforeend', `<div class="pola now" style="--r:${rots[i]};--bg:${a.bg}"><div class="ph">${a.pic}</div><div class="cap">${a.cap}${i === 0 ? `<small>${names}</small>` : ''}</div></div>`);
+    A.sfx.pop(); A.sfx.blip(1.4);
+    await say(a.line);
+  }
+  if (!alive()) return;
+  alb.querySelectorAll('.pola').forEach((p) => p.classList.remove('now'));
+  A.playSong('silent', { vol: 0.3 });
+  // las tres promesas
+  await say(BYE_LINES.promesas); if (!alive()) return;
+  view.innerHTML = `<div class="bye-vows">${BYE_PROMISES.map((p, i) => `<button class="vow" data-i="${i}"><span class="h">❤️</span>${p.txt}</button>`).join('')}</div>`;
+  const vows = $$('#bye-view .vow'); const left = new Set([0, 1, 2]);
+  while (left.size && alive()) {
+    const i = await new Promise((res) => {
+      vows.forEach((b) => { b.onclick = () => left.has(+b.dataset.i) && res(+b.dataset.i); });
+      setTimeout(() => res([...left][0]), 25000);
+    });
+    if (!alive() || !left.has(i)) continue;
+    left.delete(i); vows.forEach((b) => (b.onclick = null));
+    vows[i].classList.add('on'); A.sfx.sparkle(); skyFx('hearts'); try { navigator.vibrate && navigator.vibrate(30); } catch (x) {}
+    const who = BYE_PROMISES[i].line[0]; if (elves[who]) elves[who].heart();
+    await say(BYE_PROMISES[i].line);
+  }
+  if (!alive()) return;
+  // el regalo
+  markSeen();
+  view.innerHTML = '<div class="bye-gift">💚<div>Corazón de los Elfos</div></div>';
+  glow = 1; confettiBurst(); A.sfx.fanfare(); A.sfx.jingle(); skyFx('stars');
+  Object.values(elves).forEach((e) => { e.do('dance'); e.heart(); });
+  await say(BYE_LINES.regalo); if (!alive()) return;
+  await say(BYE_LINES.extrano); if (!alive()) return;
+  // se van volando al Polo Norte
+  A.playSong('jingle', { vol: 0.4 }); A.sfx.whoosh(); A.sfx.jingle(); skyFx('sparkle'); skyFx('aurora');
+  Object.values(elves).forEach((e) => { e.do('wave'); e.sparkle(); });
+  await sleep(600); flying = true;
+  skipBtn.classList.add('hidden'); doneBtn.classList.remove('hidden'); doneBtn.onclick = finish;
+  await say(BYE_LINES.coro);
+  if (alive()) { skyFx('fireworks'); confettiBurst(); }
+};
 
 /* ================== el Correo Mágico del 24 ==================
    Las cartas y el guion van cifrados (cartas/correo.bin): solo se abren con la clave del puente de voces. */

@@ -686,3 +686,23 @@ select.pix-input { appearance: none; -webkit-appearance: none; }
 @media (max-height: 700px) { #scr-mail { gap: 6px; } #scr-mail .dialog { min-height: 80px; } }
 .ink span { background: rgba(40,18,0,.72); padding: 10px 12px; box-shadow: 0 0 0 2px #ffd23f, 0 0 20px rgba(255,180,0,.6); }
 @media (max-height: 700px) { #scr-mail.reading .stage { height: 15vh; } }
+
+/* Despedida de los elfos */
+#scr-bye .title { font-size: clamp(13px, 4.2vw, 20px); padding: 10px 26px 8px; }
+#scr-bye .dialog { min-height: 96px; }
+.bye-album { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 8px; padding: 10px; width: 100%; height: 100%; box-sizing: border-box; }
+.pola { display: flex; flex-direction: column; min-height: 0; background: #fffaf0; padding: 5px 5px 4px; box-shadow: 2px 3px 0 rgba(0,0,0,.4); transform: rotate(var(--r, 0deg)); animation: polaIn .7s cubic-bezier(.2,1.5,.4,1) both; transition: box-shadow .3s; }
+.pola .ph { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(26px, 9vw, 44px); background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.45), transparent 70%), var(--bg); }
+.pola .cap { font-size: clamp(10px, 2.8vw, 13px); font-weight: 800; color: #4a2a1a; text-align: center; line-height: 1.15; margin-top: 4px; }
+.pola .cap small { display: block; font-weight: 700; color: #a8741a; font-size: .9em; }
+.pola.now { box-shadow: 0 0 0 3px #ffd23f, 0 0 18px #ffd23f; }
+@keyframes polaIn { from { transform: translateY(-70px) rotate(calc(var(--r, 0deg) * -3)) scale(1.5); opacity: 0; } }
+.bye-vows { display: flex; flex-direction: column; justify-content: center; gap: 10px; width: 100%; height: 100%; padding: 12px; box-sizing: border-box; }
+.vow { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: #fff6e0; font-weight: 900; font-size: clamp(16px, 4.6vw, 20px); color: #4a2a1a; box-shadow: 0 0 0 3px #c99a1c, 3px 4px 0 rgba(0,0,0,.35); animation: softpulse 1.3s ease-in-out infinite; text-align: left; }
+.vow .h { font-size: 30px; filter: grayscale(1) opacity(.45); transition: transform .4s cubic-bezier(.2,1.8,.4,1), filter .3s; }
+.vow.on { animation: none; background: linear-gradient(#fff3a8, #ffd23f); }
+.vow.on .h { filter: none; transform: scale(1.25); }
+.bye-gift { text-align: center; font-size: 86px; animation: bob 1.4s ease-in-out infinite; }
+.bye-gift div { font-size: clamp(16px, 4.6vw, 20px); font-weight: 900; color: #ffd23f; text-shadow: 0 0 10px #ffb000, 2px 2px 0 #4a2a00; }
+#bye-done { align-self: center; }
+@media (max-height: 700px) { #scr-bye { gap: 6px; } #scr-bye .dialog { min-height: 80px; } .vow { padding: 6px 12px; } }

@@ -133,3 +133,26 @@ export const HUNT = [
     found: ['coro', '¡Lo lograste! ¡El unicornio del cielo está completo! ¡Eres una Cazadora de Unicornios de verdad!'],
     dad: 'NGC 2264, el Cúmulo del Árbol de Navidad, en la constelación del Unicornio. Queda un poco al norte de la línea entre Betelgeuse y Procyon, más cerca de Betelgeuse. Con luz de ciudad es difícil: si ve estrellitas en esa zona, vale.' },
 ];
+
+// La despedida de los elfos: última noche de travesuras antes del 24
+export const BYE_LINES = {
+  intro: ['stripe', '¡Hola, hola! Hoy es un día muy especial. Es nuestra última noche de travesuras en tu casa. Mañana llegan el Niño Dios y Santa, y nosotros volamos de regreso al Polo Norte.'],
+  album: ['scarf', 'Antes de irnos, abrimos nuestro álbum de recuerdos. ¡Miren todo lo que vivimos juntos!'],
+  promesas: ['green', 'Ahora, antes de irnos, queremos pedirles tres cosas muy importantes. Toquen cada corazón para prometerlo.'],
+  regalo: ['scarf', 'Les dejamos un regalito: el Corazón de los Elfos. Cuando lo vean, sabrán que las estamos mirando desde el Polo Norte, y que las queremos muchísimo.'],
+  extrano: ['stripe', 'No estén tristes. Las vamos a extrañar, pero el próximo diciembre volvemos con más travesuras.'],
+  coro: ['coro', '¡Gracias por este diciembre tan mágico! ¡Las queremos! ¡Feliz Navidad!'],
+};
+export const BYE_ALBUM = [
+  { pic: '✍️', cap: 'El día de nuestros nombres', bg: '#ffd23f', line: ['green', 'El día que nos pusieron nombre. ¡Fue el mejor regalo que nos han dado!'] },
+  { pic: '🤪', cap: 'Nuestras travesuras', bg: '#f06aa0', line: ['stripe', 'Todas nuestras travesuras en tu casa. ¡Cómo nos reímos!'] },
+  { pic: '😴', cap: 'El gran sueño', bg: '#4a8ad8', line: ['scarf', 'La vez que nos quedamos dormidos de tanto trabajar, y nos despertaste con la campana.'] },
+  { pic: '🎂', cap: 'Alana cumplió 5', bg: '#9a5cd8', line: ['green', 'El cumpleaños de Alana, con sus cinco velitas. ¡Ya es una niña grande!'] },
+  { pic: '🧸', cap: 'El corazón de Sophie', bg: '#e03a3a', line: ['stripe', 'Cuando Sophie regaló sus juguetes a otros niños. Santa lo escribió en su Libro de la Bondad.'] },
+  { pic: '🔭', cap: 'Cazadoras de unicornios', bg: '#43b047', line: ['scarf', 'Y la Cacería de Unicornios con el telescopio. ¡Qué cazadoras tan valientes!'] },
+];
+export const BYE_PROMISES = [
+  { txt: 'Portarme bien', line: ['scarf', '¡Prometido! Portarse bien, también cuando nadie está mirando.'] },
+  { txt: 'Compartir muchísimo', line: ['stripe', '¡Prometido! Compartir es la magia más grande de la Navidad.'] },
+  { txt: 'Escuchar a papá y mamá', line: ['green', '¡Prometido! Papá y mamá son los mejores ayudantes de Santa.'] },
+];
